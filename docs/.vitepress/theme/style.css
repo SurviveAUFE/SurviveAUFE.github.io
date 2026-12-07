@@ -83,7 +83,30 @@
 
 @media (min-width: 768px) and (max-width: 959px) {
   .VPNavBar .wrapper {
-    padding: 0 16px;
+    padding: 0 12px;
+  }
+
+  .VPNavBarSearch {
+    padding-left: 6px !important;
+  }
+
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding: 0 5px !important;
+    font-size: 12.5px !important;
+  }
+
+  .aufe-reading {
+    margin-left: 4px;
+  }
+
+  .aufe-reading__trigger {
+    width: 32px;
+    padding: 0;
+  }
+
+  .aufe-reading__trigger-text {
+    display: none;
   }
 }
 
