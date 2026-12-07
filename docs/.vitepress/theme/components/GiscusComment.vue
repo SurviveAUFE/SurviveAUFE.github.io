@@ -26,6 +26,8 @@ const workbenchHref = computed(() => withBase('/前言/投稿工作台'))
 
 let messageListenerAttached = false
 let currentSession = ''
+let activeIframe: HTMLIFrameElement | null = null
+let activeIframeLoadHandler: (() => void) | null = null
 
 function ensureGiscusCss() {
   if (typeof document === 'undefined') return
@@ -165,10 +167,21 @@ function detachMessageListener() {
   messageListenerAttached = false
 }
 
+function clearContainer() {
+  if (activeIframe && activeIframeLoadHandler) {
+    activeIframe.removeEventListener('load', activeIframeLoadHandler)
+  }
+  activeIframe = null
+  activeIframeLoadHandler = null
+  if (containerRef.value) {
+    containerRef.value.innerHTML = ''
+  }
+}
+
 function mountGiscus() {
   if (!containerRef.value || typeof window === 'undefined') return
   const container = containerRef.value
-  container.innerHTML = ''
+  clearContainer()
   if (!isEnabled.value) {
     detachMessageListener()
     return
@@ -190,15 +203,16 @@ function mountGiscus() {
   iframe.loading = 'lazy'
   iframe.src = buildWidgetUrl(origin, currentSession)
   iframe.style.opacity = '0'
-  iframe.addEventListener(
-    'load',
-    () => {
-      iframe.style.removeProperty('opacity')
-      iframe.classList.remove('giscus-frame--loading')
-      updateGiscusTheme(giscusTheme.value)
-    },
-    { once: true }
-  )
+
+  const handleIframeLoad = () => {
+    iframe.style.removeProperty('opacity')
+    iframe.classList.remove('giscus-frame--loading')
+    updateGiscusTheme(giscusTheme.value)
+  }
+
+  activeIframe = iframe
+  activeIframeLoadHandler = handleIframeLoad
+  iframe.addEventListener('load', handleIframeLoad)
 
   wrapper.appendChild(iframe)
   container.appendChild(wrapper)
@@ -212,9 +226,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   detachMessageListener()
-  if (containerRef.value) {
-    containerRef.value.innerHTML = ''
-  }
+  clearContainer()
 })
 
 watch(
@@ -225,9 +237,7 @@ watch(
       mountGiscus()
     } else {
       detachMessageListener()
-      if (containerRef.value) {
-        containerRef.value.innerHTML = ''
-      }
+      clearContainer()
     }
   }
 )
