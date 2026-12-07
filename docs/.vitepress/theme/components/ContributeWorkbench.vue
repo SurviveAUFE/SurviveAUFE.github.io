@@ -557,12 +557,14 @@ async function handleOpenGithubIssue() {
 
         <!-- 投稿类型 -->
         <div class="wb-field">
-          <label class="wb-label">投稿类型</label>
-          <div class="wb-pill-group" role="radiogroup" aria-label="投稿类型">
+          <span id="wb-type-label" class="wb-label">投稿类型</span>
+          <div class="wb-pill-group" role="radiogroup" aria-labelledby="wb-type-label">
             <button
               v-for="item in contributeConfig.submissionTypes"
               :key="item"
               type="button"
+              role="radio"
+              :aria-checked="submissionType === item"
               class="wb-pill"
               :class="{ 'is-active': submissionType === item }"
               @click="handleTypeChange(item)"
@@ -1117,6 +1119,13 @@ async function handleOpenGithubIssue() {
   margin-bottom: 0.9rem;
 }
 
+.wb-pill:focus-visible,
+.wb-tool-btn:focus-visible,
+.wb-submit-btn:focus-visible {
+  outline: 2px solid var(--vp-c-brand-2);
+  outline-offset: 2px;
+}
+
 .wb-alert {
   padding: 0.6rem 0.8rem;
   border-radius: 8px;
@@ -1138,7 +1147,7 @@ async function handleOpenGithubIssue() {
 .wb-alert.is-warn {
   border: 1px solid var(--vp-c-warning-1, #b26a00);
   background-color: var(--vp-c-warning-soft, rgba(212, 136, 42, 0.14));
-  color: var(--vp-c-warning-1, #9a5b00);
+  color: #7a4700;
 }
 
 .dark .wb-alert.is-warn {

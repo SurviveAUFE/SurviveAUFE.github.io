@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, useRoute, withBase } from 'vitepress'
 import giscusConfig from '../../giscus.config'
 
@@ -47,8 +47,14 @@ function mountGiscus() {
   container.appendChild(script)
 }
 
+let observer: MutationObserver | null = null
+
 function updateGiscusTheme(theme: string) {
   if (!isEnabled.value || !containerRef.value) return
+  const script = containerRef.value.querySelector<HTMLScriptElement>('script[src*="giscus.app/client.js"]')
+  if (script) {
+    script.setAttribute('data-theme', theme)
+  }
   const iframe = containerRef.value.querySelector<HTMLIFrameElement>('iframe.giscus-frame')
   if (!iframe?.contentWindow) return
   iframe.contentWindow.postMessage(
@@ -57,9 +63,54 @@ function updateGiscusTheme(theme: string) {
   )
 }
 
+function attachIframeObserver() {
+  if (observer) {
+    observer.disconnect()
+    observer = null
+  }
+  if (!containerRef.value || typeof MutationObserver === 'undefined') return
+  observer = new MutationObserver(() => {
+    const iframe = containerRef.value?.querySelector<HTMLIFrameElement>('iframe.giscus-frame')
+    if (!iframe) return
+    iframe.addEventListener(
+      'load',
+      () => {
+        updateGiscusTheme(giscusTheme.value)
+      },
+      { once: true }
+    )
+    updateGiscusTheme(giscusTheme.value)
+  })
+  observer.observe(containerRef.value, { childList: true, subtree: true })
+}
+
+function handleGiscusMessage(event: MessageEvent) {
+  if (event.origin !== 'https://giscus.app') return
+  if (typeof event.data === 'object' && event.data && 'giscus' in event.data) {
+    updateGiscusTheme(giscusTheme.value)
+  }
+}
+
 onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('message', handleGiscusMessage)
+  }
   if (isEnabled.value) {
+    attachIframeObserver()
     mountGiscus()
+  }
+})
+
+onBeforeUnmount(() => {
+  if (observer) {
+    observer.disconnect()
+    observer = null
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('message', handleGiscusMessage)
+  }
+  if (containerRef.value) {
+    containerRef.value.innerHTML = ''
   }
 })
 
@@ -68,9 +119,16 @@ watch(
   async ([, enabled]) => {
     await nextTick()
     if (enabled) {
+      attachIframeObserver()
       mountGiscus()
-    } else if (containerRef.value) {
-      containerRef.value.innerHTML = ''
+    } else {
+      if (observer) {
+        observer.disconnect()
+        observer = null
+      }
+      if (containerRef.value) {
+        containerRef.value.innerHTML = ''
+      }
     }
   }
 )
@@ -117,6 +175,11 @@ watch(giscusTheme, (theme) => {
   font-size: 0.875rem;
   line-height: 1.6;
   color: var(--vp-c-text-2);
+}
+
+.giscus-container {
+  width: 100%;
+  overflow-x: hidden;
 }
 
 .giscus-comment-hint a {

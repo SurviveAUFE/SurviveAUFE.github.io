@@ -24,6 +24,13 @@
   --vp-custom-block-tip-border: rgba(19, 102, 176, 0.35);
   --vp-custom-block-tip-text: #0B4F8A;
   --vp-custom-block-tip-bg: rgba(19, 102, 176, 0.06);
+
+  /* 主按钮高对比度覆盖 */
+  --vp-button-brand-bg: var(--vp-c-brand-2);
+  --vp-button-brand-border: var(--vp-c-brand-2);
+  --vp-button-brand-hover-bg: var(--vp-c-brand-1);
+  --vp-button-brand-hover-border: var(--vp-c-brand-1);
+  --vp-button-brand-active-bg: var(--vp-c-brand-1);
 }
 
 .dark {
@@ -43,6 +50,12 @@
   --vp-custom-block-tip-border: rgba(126, 192, 255, 0.35);
   --vp-custom-block-tip-text: #9CD0FF;
   --vp-custom-block-tip-bg: rgba(90, 169, 244, 0.09);
+
+  --vp-button-brand-bg: #1366B0;
+  --vp-button-brand-border: #2A82D0;
+  --vp-button-brand-hover-bg: #1F79CA;
+  --vp-button-brand-hover-border: var(--vp-c-brand-1);
+  --vp-button-brand-active-bg: #1F79CA;
 }
 
 /* 隐藏 VitePress 默认低对比度主题开关，由全尺寸高对比 ThemeToggle 接管 */
@@ -52,10 +65,15 @@
   display: none !important;
 }
 
-/* 顶栏紧凑防溢出与对齐（覆盖 1024px~1440px 与 390px 移动端） */
+/* 顶栏紧凑防溢出与对齐（覆盖 375px~1440px 全部断点） */
 .VPNavBar .content-body {
   min-width: 0;
   gap: 2px;
+}
+
+.VPNavBar .VPNavBarExtra,
+.VPNavBar .VPNavBarSocialLinks {
+  margin-right: 0;
 }
 
 .VPNavBarMenu {
@@ -63,10 +81,49 @@
   min-width: 0;
 }
 
-@media (min-width: 768px) and (max-width: 1360px) {
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBar .wrapper {
+    padding: 0 16px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .VPNavBarSearch {
+    padding-left: 12px !important;
+  }
+
+  .VPNavBarSearch .DocSearch-Button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Search-Icon {
+    margin-right: 0;
+    top: 0;
+  }
+
+  .VPNavBarSearch .DocSearch-Button-Placeholder,
+  .VPNavBarSearch .DocSearch-Button-Keys {
+    display: none !important;
+  }
+
   .VPNavBarMenuLink,
   .VPNavBarMenuGroup .button {
-    padding: 0 10px;
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 1200px) and (max-width: 1360px) {
+  .VPNavBarSearch {
+    padding-left: 16px !important;
+  }
+
+  .VPNavBarMenuLink,
+  .VPNavBarMenuGroup .button {
+    padding: 0 9px;
     font-size: 13.5px;
   }
 
@@ -265,6 +322,10 @@
   html[data-aufe-width='full'] .VPDoc.has-aside .content-container {
     max-width: 100%;
   }
+
+  .VPDoc .content-container {
+    min-width: 0;
+  }
 }
 
 @media (min-width: 960px) {
@@ -278,8 +339,43 @@
     padding-right: 0 !important;
   }
 
-  html[data-aufe-focus='true'] .VPNavBarTitle.has-sidebar {
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar {
+    background-color: var(--vp-nav-bg-color);
+  }
+
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar .wrapper {
+    padding: 0 32px;
+  }
+
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar .container {
+    max-width: calc(var(--vp-layout-max-width) - 64px);
+  }
+
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar .title {
+    position: static;
+    padding: 0;
+    width: auto;
+  }
+
+  html[data-aufe-focus='true'] .VPNavBarTitle.has-sidebar .title {
     border-bottom-color: transparent;
+  }
+
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar .content {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar .content-body {
+    background-color: transparent;
+  }
+
+  html[data-aufe-focus='true'] .VPNavBar.has-sidebar .divider {
+    padding-left: 0;
+  }
+
+  html[data-aufe-focus='true'] .VPLocalNav.has-sidebar {
+    padding-left: 0;
   }
 }
 
@@ -296,8 +392,35 @@
 .vp-doc blockquote {
   border-left: 3px solid var(--aufe-gold-1);
   background-color: var(--aufe-gold-soft);
+  color: var(--vp-c-text-1);
   padding: 0.6rem 1rem;
   border-radius: 0 6px 6px 0;
+}
+
+.vp-doc details:not(.custom-block) {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  background-color: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+}
+
+.vp-doc details:not(.custom-block) summary {
+  margin: 0;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+  cursor: pointer;
+}
+
+.vp-doc details:not(.custom-block)[open] summary {
+  margin-bottom: 12px;
+}
+
+.vp-doc details:not(.custom-block) summary:focus-visible {
+  outline: 2px solid var(--vp-c-brand-2);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .vp-doc a {

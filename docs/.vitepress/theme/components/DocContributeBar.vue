@@ -160,6 +160,11 @@ const directMailUrl = computed(() => {
   cursor: pointer;
 }
 
+.doc-contribute-btn:focus-visible {
+  outline: 2px solid var(--vp-c-brand-2);
+  outline-offset: 2px;
+}
+
 .doc-contribute-btn.is-primary {
   background-color: var(--vp-c-brand-2);
   border: 1px solid var(--vp-c-brand-2);

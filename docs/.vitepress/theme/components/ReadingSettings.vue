@@ -132,18 +132,29 @@ const props = withDefaults(
   { inline: false },
 )
 
+const canAdjustWidth = ref(true)
+const canFocusMode = ref(true)
+let widthMql: MediaQueryList | null = null
+let focusMql: MediaQueryList | null = null
+
+function syncViewportCapabilities() {
+  if (widthMql) canAdjustWidth.value = widthMql.matches
+  if (focusMql) canFocusMode.value = focusMql.matches
+}
+
 const { frontmatter } = useData()
 const isHomePage = computed(() => frontmatter.value?.layout === 'home')
 const isDefault = computed(
   () =>
     sharedPrefs.fontSize === DEFAULT_PREFS.fontSize &&
-    sharedPrefs.width === DEFAULT_PREFS.width &&
     sharedPrefs.lineHeight === DEFAULT_PREFS.lineHeight &&
-    sharedPrefs.focus === DEFAULT_PREFS.focus,
+    (!canAdjustWidth.value || sharedPrefs.width === DEFAULT_PREFS.width) &&
+    (!canFocusMode.value || sharedPrefs.focus === DEFAULT_PREFS.focus),
 )
 
 const isOpen = ref(false)
 const wrapperRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
 
 function handleDocClick(e: MouseEvent) {
   if (!isOpen.value || !wrapperRef.value) return
@@ -155,11 +166,19 @@ function handleDocClick(e: MouseEvent) {
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && isOpen.value) {
     isOpen.value = false
+    triggerRef.value?.focus()
   }
 }
 
 onMounted(() => {
   initPrefsOnce()
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    widthMql = window.matchMedia('(min-width: 768px)')
+    focusMql = window.matchMedia('(min-width: 960px)')
+    syncViewportCapabilities()
+    widthMql.addEventListener('change', syncViewportCapabilities)
+    focusMql.addEventListener('change', syncViewportCapabilities)
+  }
   if (!props.inline) {
     document.addEventListener('click', handleDocClick)
     document.addEventListener('keydown', handleKeydown)
@@ -167,6 +186,12 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (widthMql) {
+    widthMql.removeEventListener('change', syncViewportCapabilities)
+  }
+  if (focusMql) {
+    focusMql.removeEventListener('change', syncViewportCapabilities)
+  }
   if (!props.inline && typeof document !== 'undefined') {
     document.removeEventListener('click', handleDocClick)
     document.removeEventListener('keydown', handleKeydown)
@@ -177,6 +202,7 @@ onBeforeUnmount(() => {
 <template>
   <div v-if="!inline" ref="wrapperRef" class="aufe-reading">
     <button
+      ref="triggerRef"
       type="button"
       class="aufe-reading__trigger"
       title="阅读设置"
@@ -229,6 +255,7 @@ onBeforeUnmount(() => {
             type="button"
             class="aufe-reading__btn"
             :class="{ 'is-active': sharedPrefs.fontSize === opt.value }"
+            :aria-pressed="sharedPrefs.fontSize === opt.value"
             @click="updatePref('fontSize', opt.value)"
           >
             {{ opt.label }}
@@ -236,7 +263,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="aufe-reading__group">
+      <div v-if="canAdjustWidth" class="aufe-reading__group">
         <div class="aufe-reading__label">正文宽度</div>
         <div class="aufe-reading__seg aufe-reading__seg--3">
           <button
@@ -245,6 +272,7 @@ onBeforeUnmount(() => {
             type="button"
             class="aufe-reading__btn"
             :class="{ 'is-active': sharedPrefs.width === opt.value }"
+            :aria-pressed="sharedPrefs.width === opt.value"
             @click="updatePref('width', opt.value)"
           >
             {{ opt.label }}
@@ -261,6 +289,7 @@ onBeforeUnmount(() => {
             type="button"
             class="aufe-reading__btn"
             :class="{ 'is-active': sharedPrefs.lineHeight === opt.value }"
+            :aria-pressed="sharedPrefs.lineHeight === opt.value"
             @click="updatePref('lineHeight', opt.value)"
           >
             {{ opt.label }}
@@ -268,13 +297,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="aufe-reading__group aufe-reading__group--last">
+      <div v-if="canFocusMode" class="aufe-reading__group aufe-reading__group--last">
         <div class="aufe-reading__label">专注阅读模式</div>
         <div class="aufe-reading__seg aufe-reading__seg--2">
           <button
             type="button"
             class="aufe-reading__btn"
             :class="{ 'is-active': !sharedPrefs.focus }"
+            :aria-pressed="!sharedPrefs.focus"
             @click="updatePref('focus', false)"
           >
             常规双栏
@@ -283,6 +313,7 @@ onBeforeUnmount(() => {
             type="button"
             class="aufe-reading__btn"
             :class="{ 'is-active': sharedPrefs.focus }"
+            :aria-pressed="sharedPrefs.focus"
             @click="updatePref('focus', true)"
           >
             隐藏边栏
@@ -384,6 +415,7 @@ onBeforeUnmount(() => {
   right: 0;
   z-index: 60;
   width: 272px;
+  max-width: calc(100vw - 24px);
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--vp-c-divider);
@@ -453,6 +485,7 @@ onBeforeUnmount(() => {
   margin-bottom: 11px;
 }
 
+.aufe-reading__group:last-child,
 .aufe-reading__group--last {
   margin-bottom: 0;
 }
@@ -516,6 +549,24 @@ onBeforeUnmount(() => {
   background-color: #2a82d0;
   color: #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.aufe-reading__trigger:focus-visible,
+.aufe-reading__reset:focus-visible,
+.aufe-reading__btn:focus-visible {
+  outline: 2px solid var(--vp-c-brand-2);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1023px) {
+  .aufe-reading__trigger {
+    width: 32px;
+    padding: 0;
+  }
+
+  .aufe-reading__trigger-text {
+    display: none;
+  }
 }
 
 @media (max-width: 767px) {
