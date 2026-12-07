@@ -109,7 +109,7 @@ jobs:
           node --input-type=module <<'EOF'
           import { execFileSync } from 'node:child_process';
           import fs from 'node:fs';
-          import { createMarkdownRenderer } from 'vitepress';
+          import { createContentLoader, createMarkdownRenderer, resolveConfig } from 'vitepress';
 
           const baseRef = process.env.BASE_REF || 'main';
           let raw = '';
@@ -140,6 +140,20 @@ jobs:
           for (const f of changedMd) console.log(` - ${f}`);
 
           const md = await createMarkdownRenderer(process.cwd());
+          globalThis.VITEPRESS_CONFIG = await resolveConfig('docs');
+          const loadedPages = await createContentLoader('**/*.md').load();
+          const frontmatterByUrl = new Map(
+            loadedPages.map((p) => [decodeURI(p.url).replace(/\.html$/, ''), p.frontmatter || {}])
+          );
+
+          function docsFileToUrl(file) {
+            const norm = file.replace(/\\/g, '/').replace(/^\.\//, '');
+            if (!norm.startsWith('docs/')) return null;
+            const rel = norm.slice('docs/'.length);
+            if (rel === 'index.md') return '/';
+            if (rel.endsWith('/index.md')) return `/${rel.slice(0, -'index.md'.length)}`;
+            return `/${rel.replace(/\.md$/i, '')}`;
+          }
 
           function lineAtOffset(src, baseLine, offset) {
             return baseLine + src.slice(0, offset).split(/\r?\n/).length - 1;
@@ -241,6 +255,79 @@ jobs:
             }
           }
 
+          function scanFrontmatterValue(file, val, violations) {
+            if (typeof val === 'string') {
+              scanHtmlText(file, val, 1, violations);
+            } else if (Array.isArray(val)) {
+              for (const item of val) {
+                scanFrontmatterValue(file, item, violations);
+              }
+            } else if (val && typeof val === 'object') {
+              for (const child of Object.values(val)) {
+                scanFrontmatterValue(file, child, violations);
+              }
+            }
+          }
+
+          function scanFrontmatter(file, fm, violations) {
+            if (!fm || typeof fm !== 'object') return;
+            for (const [key, val] of Object.entries(fm)) {
+              if (key === 'head' && Array.isArray(val)) {
+                for (const entry of val) {
+                  if (!Array.isArray(entry)) continue;
+                  const [tag, attrs, content] = entry;
+                  if (typeof tag === 'string') {
+                    const lowerTag = tag.toLowerCase();
+                    if (lowerTag === 'script') {
+                      violations.push({
+                        file,
+                        line: 1,
+                        rule: 'XSS_SCRIPT_TAG',
+                        sample: '<script',
+                        message: '禁止在 Markdown 中嵌入 <script> 标签',
+                      });
+                    } else if (lowerTag === 'iframe') {
+                      violations.push({
+                        file,
+                        line: 1,
+                        rule: 'XSS_IFRAME_TAG',
+                        sample: '<iframe',
+                        message: '禁止在 Markdown 中嵌入 <iframe> 标签',
+                      });
+                    }
+                  }
+                  if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
+                    for (const [attrName, attrVal] of Object.entries(attrs)) {
+                      if (/^on[a-z]+$/i.test(attrName)) {
+                        violations.push({
+                          file,
+                          line: 1,
+                          rule: 'XSS_INLINE_EVENT_HANDLER',
+                          sample: `${attrName.toLowerCase()}=`,
+                          message: '禁止在 HTML 标签中使用内联事件处理器（如 onclick=/onerror=）',
+                        });
+                      }
+                      if (typeof attrVal === 'string' && /javascript\s*:/i.test(attrVal)) {
+                        violations.push({
+                          file,
+                          line: 1,
+                          rule: 'XSS_JAVASCRIPT_URI',
+                          sample: 'javascript:',
+                          message: '禁止使用 javascript: 协议链接',
+                        });
+                      }
+                    }
+                  }
+                  if (typeof content === 'string') {
+                    scanHtmlText(file, content, 1, violations);
+                  }
+                }
+                continue;
+              }
+              scanFrontmatterValue(file, val, violations);
+            }
+          }
+
           function walkTokens(file, tokens, parentLine, violations) {
             let curLine = parentLine;
             for (const token of tokens) {
@@ -319,9 +406,9 @@ jobs:
               }
             }
             const contentNoBom = content.replace(/^\uFEFF/, '');
-            const fmMatch = contentNoBom.match(/^---\r?\n([\s\S]*?)\r?\n---(?=\r?\n|$)/);
-            if (fmMatch) {
-              scanHtmlText(file, fmMatch[1], 2, violations);
+            const url = docsFileToUrl(file);
+            if (url !== null) {
+              scanFrontmatter(file, frontmatterByUrl.get(url), violations);
             }
             const bodyForMd = contentNoBom.replace(
               /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/,
