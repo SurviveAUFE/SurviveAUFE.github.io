@@ -33,7 +33,7 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Build with VitePress (dead links & template check)
         run: pnpm build
@@ -44,6 +44,11 @@ jobs:
           import glob, os
           from html.parser import HTMLParser
 
+          VOID_TAGS = {
+              'area', 'base', 'br', 'col', 'embed', 'hr', 'img',
+              'input', 'link', 'meta', 'param', 'source', 'track', 'wbr',
+          }
+
           class MainText(HTMLParser):
               def __init__(self):
                   super().__init__()
@@ -52,7 +57,11 @@ jobs:
                   self.depth = 0
                   self.chunks = []
               def handle_starttag(self, tag, attrs):
-                  cls = dict(attrs).get('class', '')
+                  if tag in ('script', 'style', 'code', 'pre'):
+                      self.skip += 1
+                  if tag in VOID_TAGS:
+                      return
+                  cls = (dict(attrs).get('class') or '').split()
                   if tag == 'main' or 'vp-doc' in cls:
                       if not self.in_main:
                           self.in_main = True
@@ -61,11 +70,11 @@ jobs:
                           self.depth += 1
                   elif self.in_main:
                       self.depth += 1
-                  if tag in ('script', 'style', 'code', 'pre'):
-                      self.skip += 1
               def handle_endtag(self, tag):
                   if tag in ('script', 'style', 'code', 'pre') and self.skip > 0:
                       self.skip -= 1
+                  if tag in VOID_TAGS:
+                      return
                   if self.in_main:
                       self.depth -= 1
                       if self.depth <= 0:
@@ -75,11 +84,18 @@ jobs:
                       self.chunks.append(data)
 
           hits = []
+          stuck = []
           for f in sorted(glob.glob('docs/.vitepress/dist/**/*.html', recursive=True)):
               p = MainText()
-              p.feed(open(f, encoding='utf-8').read())
+              with open(f, encoding='utf-8') as fh:
+                  p.feed(fh.read())
+              if p.in_main:
+                  stuck.append(f)
               if '**' in ''.join(p.chunks):
                   hits.append(f)
+          if stuck:
+              print('MainText parser remained in_main at EOF in:', stuck)
+              raise SystemExit(1)
           if hits:
               print('Unparsed ** found in:', hits)
               raise SystemExit(1)
@@ -90,9 +106,10 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          node <<'EOF'
-          const { execFileSync } = require('node:child_process');
-          const fs = require('node:fs');
+          node --input-type=module <<'EOF'
+          import { execFileSync } from 'node:child_process';
+          import fs from 'node:fs';
+          import { createContentLoader, createMarkdownRenderer, resolveConfig } from 'vitepress';
 
           const baseRef = process.env.BASE_REF || 'main';
           let raw = '';
@@ -122,11 +139,63 @@ jobs:
           console.log(`Scanning ${changedMd.length} changed/added Markdown file(s):`);
           for (const f of changedMd) console.log(` - ${f}`);
 
-          const rules = [
+          const md = await createMarkdownRenderer(process.cwd());
+          globalThis.VITEPRESS_CONFIG = await resolveConfig('docs');
+          const loadedPages = await createContentLoader('**/*.md').load();
+          const frontmatterByUrl = new Map(
+            loadedPages.map(({ url, frontmatter }) => [
+              globalThis.VITEPRESS_CONFIG.cleanUrls ? url : url.replace(/\.html$/, ''),
+              frontmatter || {},
+            ])
+          );
+
+          function docsFileToUrl(file) {
+            const norm = file.replace(/\\/g, '/').replace(/^\.\//, '');
+            if (!norm.startsWith('docs/')) return null;
+            const rel = norm.slice('docs/'.length);
+            if (rel === 'index.md') return '/';
+            if (rel.endsWith('/index.md')) return `/${rel.slice(0, -'index.md'.length)}`;
+            return `/${rel.replace(/\.md$/i, '')}`;
+          }
+
+          function lineAtOffset(src, baseLine, offset) {
+            return baseLine + src.slice(0, offset).split(/\r?\n/).length - 1;
+          }
+
+          function findInlineEventHandlers(htmlSource, baseLine) {
+            const hits = [];
+            const tagRe = /<[a-zA-Z][a-zA-Z0-9-]*(?::[a-zA-Z][a-zA-Z0-9-]*)?(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+            let tagMatch;
+            while ((tagMatch = tagRe.exec(htmlSource)) !== null) {
+              const attrsText = tagMatch[1];
+              const attrsStart = tagMatch.index + tagMatch[0].indexOf(attrsText);
+              const attrRe = /(?:^|[\s/]+|(?<=["']))([a-zA-Z_:][a-zA-Z0-9_.:-]*)(\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g;
+              let attrMatch;
+              while ((attrMatch = attrRe.exec(attrsText)) !== null) {
+                const attrName = attrMatch[1];
+                if (/^on[a-z]+$/i.test(attrName) && Boolean(attrMatch[2])) {
+                  const nameOffset = attrsStart + attrMatch.index + attrMatch[0].indexOf(attrName);
+                  hits.push({
+                    line: lineAtOffset(htmlSource, baseLine, nameOffset),
+                    sample: `${attrName.toLowerCase()}=`,
+                  });
+                }
+              }
+            }
+            return hits;
+          }
+
+          const htmlRules = [
             {
               name: 'XSS_SCRIPT_TAG',
               regex: /<script\b/gi,
               message: '禁止在 Markdown 中嵌入 <script> 标签',
+              mask: (m) => m,
+            },
+            {
+              name: 'XSS_IFRAME_TAG',
+              regex: /<iframe\b/gi,
+              message: '禁止在 Markdown 中嵌入 <iframe> 标签',
               mask: (m) => m,
             },
             {
@@ -135,33 +204,221 @@ jobs:
               message: '禁止使用 javascript: 协议链接',
               mask: (m) => m,
             },
+          ];
+
+          const rawRules = [
             {
               name: 'UNMASKED_PHONE_NUMBER',
               regex: /(?<!\d)1[3-9]\d{9}(?!\d)/g,
               message: '检测到疑似未脱敏的 11 位个人手机号，请脱敏（如 138****0000）或移除后重试',
               mask: (m) => `${m.slice(0, 3)}****${m.slice(7)}`,
             },
+            {
+              name: 'FORBIDDEN_DASH',
+              regex: /\u2014\u2014|\u2014|\u2013/g,
+              message: '禁止使用中文破折号或半角连接号，请改用冒号、括号或逗号',
+              mask: (m) => m,
+            },
+            {
+              name: 'FORBIDDEN_CURLY_QUOTE',
+              regex: /[\u201c\u201d\u2018\u2019]/g,
+              message: '禁止使用中文弯引号，请改用直角引号「」『』或半角引号',
+              mask: (m) => m,
+            },
+            {
+              name: 'DEPRECATED_EMAIL',
+              regex: new RegExp('bluelee0610' + '@gmail\\.com', 'gi'),
+              message: '禁止使用已废弃的旧维护邮箱',
+              mask: () => '***@gmail.com',
+            },
           ];
+
+          function scanHtmlText(file, htmlText, baseLine, violations) {
+            for (const ev of findInlineEventHandlers(htmlText, baseLine)) {
+              violations.push({
+                file,
+                line: ev.line,
+                rule: 'XSS_INLINE_EVENT_HANDLER',
+                sample: ev.sample,
+                message: '禁止在 HTML 标签中使用内联事件处理器（如 onclick=/onerror=）',
+              });
+            }
+            for (const rule of htmlRules) {
+              rule.regex.lastIndex = 0;
+              let match;
+              while ((match = rule.regex.exec(htmlText)) !== null) {
+                violations.push({
+                  file,
+                  line: lineAtOffset(htmlText, baseLine, match.index),
+                  rule: rule.name,
+                  sample: rule.mask(match[0]),
+                  message: rule.message,
+                });
+              }
+            }
+          }
+
+          function scanFrontmatterValue(file, val, violations) {
+            if (typeof val === 'string') {
+              scanHtmlText(file, val, 1, violations);
+            } else if (Array.isArray(val)) {
+              for (const item of val) {
+                scanFrontmatterValue(file, item, violations);
+              }
+            } else if (val && typeof val === 'object') {
+              for (const child of Object.values(val)) {
+                scanFrontmatterValue(file, child, violations);
+              }
+            }
+          }
+
+          function scanFrontmatter(file, fm, violations) {
+            if (!fm || typeof fm !== 'object') return;
+            for (const [key, val] of Object.entries(fm)) {
+              if (key === 'head' && Array.isArray(val)) {
+                for (const entry of val) {
+                  if (!Array.isArray(entry)) continue;
+                  const [tag, attrs, content] = entry;
+                  if (typeof tag === 'string') {
+                    const lowerTag = tag.toLowerCase();
+                    if (lowerTag === 'script') {
+                      violations.push({
+                        file,
+                        line: 1,
+                        rule: 'XSS_SCRIPT_TAG',
+                        sample: '<script',
+                        message: '禁止在 Markdown 中嵌入 <script> 标签',
+                      });
+                    } else if (lowerTag === 'iframe') {
+                      violations.push({
+                        file,
+                        line: 1,
+                        rule: 'XSS_IFRAME_TAG',
+                        sample: '<iframe',
+                        message: '禁止在 Markdown 中嵌入 <iframe> 标签',
+                      });
+                    }
+                  }
+                  if (attrs && typeof attrs === 'object' && !Array.isArray(attrs)) {
+                    for (const [attrName, attrVal] of Object.entries(attrs)) {
+                      if (/^on[a-z]+$/i.test(attrName)) {
+                        violations.push({
+                          file,
+                          line: 1,
+                          rule: 'XSS_INLINE_EVENT_HANDLER',
+                          sample: `${attrName.toLowerCase()}=`,
+                          message: '禁止在 HTML 标签中使用内联事件处理器（如 onclick=/onerror=）',
+                        });
+                      }
+                      if (typeof attrVal === 'string' && /javascript\s*:/i.test(attrVal)) {
+                        violations.push({
+                          file,
+                          line: 1,
+                          rule: 'XSS_JAVASCRIPT_URI',
+                          sample: 'javascript:',
+                          message: '禁止使用 javascript: 协议链接',
+                        });
+                      }
+                    }
+                  }
+                  if (typeof content === 'string') {
+                    scanHtmlText(file, content, 1, violations);
+                  }
+                }
+                continue;
+              }
+              scanFrontmatterValue(file, val, violations);
+            }
+          }
+
+          function walkTokens(file, tokens, parentLine, violations) {
+            let curLine = parentLine;
+            for (const token of tokens) {
+              if (token.map) {
+                curLine = token.map[0] + 1;
+              }
+              if (token.type === 'fence' || token.type === 'code_block') {
+                continue;
+              }
+              if (token.type === 'code_inline') {
+                curLine += (token.content.match(/\n/g) || []).length;
+                continue;
+              }
+              if (token.type === 'softbreak' || token.type === 'hardbreak') {
+                curLine += 1;
+                continue;
+              }
+              if (token.type === 'html_block' || token.type === 'html_inline') {
+                scanHtmlText(file, token.content, curLine, violations);
+                curLine += (token.content.match(/\n/g) || []).length;
+              } else if (token.type === 'text') {
+                const jsRe = /javascript\s*:/gi;
+                let match;
+                while ((match = jsRe.exec(token.content)) !== null) {
+                  violations.push({
+                    file,
+                    line: lineAtOffset(token.content, curLine, match.index),
+                    rule: 'XSS_JAVASCRIPT_URI',
+                    sample: match[0],
+                    message: '禁止使用 javascript: 协议链接',
+                  });
+                }
+                curLine += (token.content.match(/\n/g) || []).length;
+              } else if (token.type === 'link_open' || token.type === 'image') {
+                for (const [attrName, attrVal] of token.attrs || []) {
+                  if ((attrName === 'href' || attrName === 'src') && /^\s*javascript\s*:/i.test(attrVal)) {
+                    violations.push({
+                      file,
+                      line: curLine,
+                      rule: 'XSS_JAVASCRIPT_URI',
+                      sample: 'javascript:',
+                      message: '禁止使用 javascript: 协议链接',
+                    });
+                  }
+                }
+              }
+              if (token.children && token.children.length > 0) {
+                walkTokens(file, token.children, curLine, violations);
+              }
+            }
+          }
 
           const violations = [];
           for (const file of changedMd) {
             const content = fs.readFileSync(file, 'utf8');
-            const lines = content.split(/\r?\n/);
-            lines.forEach((line, idx) => {
-              for (const rule of rules) {
-                rule.regex.lastIndex = 0;
-                let match;
-                while ((match = rule.regex.exec(line)) !== null) {
-                  violations.push({
-                    file,
-                    line: idx + 1,
-                    rule: rule.name,
-                    sample: rule.mask(match[0]),
-                    message: rule.message,
-                  });
-                }
+            if (content.startsWith('\uFEFF')) {
+              violations.push({
+                file,
+                line: 1,
+                rule: 'UTF8_BOM',
+                sample: 'U+FEFF',
+                message: '文件包含 UTF-8 BOM，请改用无 BOM 的 UTF-8 保存',
+              });
+            }
+            for (const rule of rawRules) {
+              rule.regex.lastIndex = 0;
+              let match;
+              while ((match = rule.regex.exec(content)) !== null) {
+                violations.push({
+                  file,
+                  line: lineAtOffset(content, 1, match.index),
+                  rule: rule.name,
+                  sample: rule.mask(match[0]),
+                  message: rule.message,
+                });
               }
-            });
+            }
+            const contentNoBom = content.replace(/^\uFEFF/, '');
+            const url = docsFileToUrl(file);
+            if (url !== null) {
+              scanFrontmatter(file, frontmatterByUrl.get(url), violations);
+            }
+            const bodyForMd = contentNoBom.replace(
+              /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/,
+              (m) => m.replace(/[^\n]/g, '')
+            );
+            const tokens = md.parse(bodyForMd, {});
+            walkTokens(file, tokens, 1, violations);
           }
 
           if (violations.length > 0) {
