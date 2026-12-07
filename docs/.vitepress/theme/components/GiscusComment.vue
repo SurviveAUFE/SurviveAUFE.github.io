@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, useRoute, withBase } from 'vitepress'
 import giscusConfig from '../../giscus.config'
+
+const GISCUS_ORIGIN = 'https://giscus.app'
+const GISCUS_CSS_ID = 'giscus-css'
 
 const { frontmatter, isDark } = useData()
 const route = useRoute()
@@ -21,30 +24,92 @@ const isEnabled = computed(() =>
 const giscusTheme = computed(() => (isDark.value ? 'dark' : 'light'))
 const workbenchHref = computed(() => withBase('/前言/投稿工作台'))
 
-function mountGiscus() {
-  if (!containerRef.value) return
-  const container = containerRef.value
-  container.innerHTML = ''
-  if (!isEnabled.value) return
+let messageListenerAttached = false
+let currentSession = ''
+let activeIframe: HTMLIFrameElement | null = null
+let activeIframeLoadHandler: (() => void) | null = null
 
-  const script = document.createElement('script')
-  script.src = 'https://giscus.app/client.js'
-  script.async = true
-  script.crossOrigin = 'anonymous'
-  script.setAttribute('data-repo', giscusConfig.repo)
-  script.setAttribute('data-repo-id', giscusConfig.repoId)
-  script.setAttribute('data-category', giscusConfig.category)
-  script.setAttribute('data-category-id', giscusConfig.categoryId)
-  script.setAttribute('data-mapping', giscusConfig.mapping)
-  script.setAttribute('data-strict', '0')
-  script.setAttribute('data-reactions-enabled', giscusConfig.reactionsEnabled ?? '1')
-  script.setAttribute('data-emit-metadata', '0')
-  script.setAttribute('data-input-position', giscusConfig.inputPosition ?? 'top')
-  script.setAttribute('data-theme', giscusTheme.value)
-  script.setAttribute('data-lang', giscusConfig.lang)
-  script.setAttribute('data-loading', 'lazy')
+function ensureGiscusCss() {
+  if (typeof document === 'undefined') return
+  if (document.getElementById(GISCUS_CSS_ID)) return
+  const link = document.createElement('link')
+  link.id = GISCUS_CSS_ID
+  link.rel = 'stylesheet'
+  link.href = `${GISCUS_ORIGIN}/default.css`
+  document.head.prepend(link)
+}
 
-  container.appendChild(script)
+function getMetaContent(name: string, includeOg = false): string {
+  if (typeof document === 'undefined') return ''
+  const selector = includeOg
+    ? `meta[property='og:${name}'],meta[name='${name}']`
+    : `meta[name='${name}']`
+  const el = document.querySelector<HTMLMetaElement>(selector)
+  return el?.content || ''
+}
+
+function resolveSessionAndOrigin(): { origin: string; session: string } {
+  const url = new URL(window.location.href)
+  const urlSession = url.searchParams.get('giscus') || ''
+  let session = ''
+  const storedSession = localStorage.getItem('giscus-session')
+
+  url.searchParams.delete('giscus')
+  url.hash = ''
+  const origin = url.toString()
+
+  if (urlSession) {
+    localStorage.setItem('giscus-session', JSON.stringify(urlSession))
+    history.replaceState(undefined, document.title, origin)
+    session = urlSession
+  } else if (storedSession) {
+    try {
+      session = JSON.parse(storedSession) || ''
+    } catch {
+      localStorage.removeItem('giscus-session')
+    }
+  }
+
+  return { origin, session }
+}
+
+function buildWidgetUrl(origin: string, session: string): string {
+  const params = new URLSearchParams()
+  params.set('origin', origin)
+  params.set('session', session)
+  params.set('theme', giscusTheme.value)
+  params.set('reactionsEnabled', giscusConfig.reactionsEnabled ?? '1')
+  params.set('emitMetadata', '0')
+  params.set('inputPosition', giscusConfig.inputPosition ?? 'top')
+  params.set('repo', giscusConfig.repo)
+  params.set('repoId', giscusConfig.repoId)
+  params.set('category', giscusConfig.category)
+  params.set('categoryId', giscusConfig.categoryId)
+  params.set('strict', '0')
+  params.set('description', getMetaContent('description', true))
+  params.set('backLink', getMetaContent('giscus:backlink') || origin)
+
+  switch (giscusConfig.mapping) {
+    case 'url':
+      params.set('term', origin)
+      break
+    case 'title':
+      params.set('term', document.title)
+      break
+    case 'og:title':
+      params.set('term', getMetaContent('title', true))
+      break
+    default:
+      params.set(
+        'term',
+        window.location.pathname.length < 2
+          ? 'index'
+          : window.location.pathname.substring(1).replace(/\.\w+$/, '')
+      )
+  }
+
+  const langPrefix = giscusConfig.lang ? `/${giscusConfig.lang}` : ''
+  return `${GISCUS_ORIGIN}${langPrefix}/widget?${params.toString()}`
 }
 
 function updateGiscusTheme(theme: string) {
@@ -53,8 +118,104 @@ function updateGiscusTheme(theme: string) {
   if (!iframe?.contentWindow) return
   iframe.contentWindow.postMessage(
     { giscus: { setConfig: { theme } } },
-    'https://giscus.app'
+    GISCUS_ORIGIN
   )
+}
+
+function handleGiscusMessage(event: MessageEvent) {
+  if (event.origin !== GISCUS_ORIGIN) return
+  const data = event.data
+  if (typeof data !== 'object' || !data || !('giscus' in data)) return
+  const giscusData = (data as { giscus?: Record<string, unknown> }).giscus
+  if (!giscusData) return
+
+  const iframe = containerRef.value?.querySelector<HTMLIFrameElement>('iframe.giscus-frame')
+  if (typeof giscusData.resizeHeight === 'number' && iframe) {
+    iframe.style.height = `${giscusData.resizeHeight}px`
+  }
+  if (giscusData.signOut && iframe) {
+    localStorage.removeItem('giscus-session')
+    currentSession = ''
+    const { origin } = resolveSessionAndOrigin()
+    iframe.src = buildWidgetUrl(origin, '')
+  } else if (typeof giscusData.error === 'string' && iframe) {
+    const err = giscusData.error
+    if (
+      err.includes('Bad credentials') ||
+      err.includes('Invalid state value') ||
+      err.includes('State has expired')
+    ) {
+      if (localStorage.getItem('giscus-session') !== null) {
+        localStorage.removeItem('giscus-session')
+        currentSession = ''
+        const { origin } = resolveSessionAndOrigin()
+        iframe.src = buildWidgetUrl(origin, '')
+      }
+    }
+  }
+}
+
+function attachMessageListener() {
+  if (typeof window === 'undefined' || messageListenerAttached) return
+  window.addEventListener('message', handleGiscusMessage)
+  messageListenerAttached = true
+}
+
+function detachMessageListener() {
+  if (typeof window === 'undefined' || !messageListenerAttached) return
+  window.removeEventListener('message', handleGiscusMessage)
+  messageListenerAttached = false
+}
+
+function clearContainer() {
+  if (activeIframe && activeIframeLoadHandler) {
+    activeIframe.removeEventListener('load', activeIframeLoadHandler)
+  }
+  activeIframe = null
+  activeIframeLoadHandler = null
+  if (containerRef.value) {
+    containerRef.value.innerHTML = ''
+  }
+}
+
+function mountGiscus() {
+  if (!containerRef.value || typeof window === 'undefined') return
+  const container = containerRef.value
+  clearContainer()
+  if (!isEnabled.value) {
+    detachMessageListener()
+    return
+  }
+
+  ensureGiscusCss()
+  attachMessageListener()
+  const { origin, session } = resolveSessionAndOrigin()
+  currentSession = session
+
+  const wrapper = document.createElement('div')
+  wrapper.className = 'giscus'
+
+  const iframe = document.createElement('iframe')
+  iframe.className = 'giscus-frame giscus-frame--loading'
+  iframe.title = 'Comments'
+  iframe.setAttribute('scrolling', 'no')
+  iframe.setAttribute('allow', 'clipboard-write')
+  iframe.loading = 'lazy'
+  iframe.src = buildWidgetUrl(origin, currentSession)
+  iframe.style.opacity = '0'
+
+  const handleIframeLoad = () => {
+    iframe.style.removeProperty('opacity')
+    iframe.classList.remove('giscus-frame--loading')
+    updateGiscusTheme(giscusTheme.value)
+  }
+
+  activeIframe = iframe
+  activeIframeLoadHandler = handleIframeLoad
+  iframe.addEventListener('load', handleIframeLoad)
+
+  wrapper.appendChild(iframe)
+  container.appendChild(wrapper)
 }
 
 onMounted(() => {
@@ -63,14 +224,20 @@ onMounted(() => {
   }
 })
 
+onBeforeUnmount(() => {
+  detachMessageListener()
+  clearContainer()
+})
+
 watch(
   [() => route.path, isEnabled],
   async ([, enabled]) => {
     await nextTick()
     if (enabled) {
       mountGiscus()
-    } else if (containerRef.value) {
-      containerRef.value.innerHTML = ''
+    } else {
+      detachMessageListener()
+      clearContainer()
     }
   }
 )
@@ -117,6 +284,11 @@ watch(giscusTheme, (theme) => {
   font-size: 0.875rem;
   line-height: 1.6;
   color: var(--vp-c-text-2);
+}
+
+.giscus-container {
+  width: 100%;
+  overflow-x: hidden;
 }
 
 .giscus-comment-hint a {

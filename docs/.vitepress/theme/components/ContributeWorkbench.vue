@@ -40,6 +40,7 @@ const content = ref<string>('')
 const confirmed = ref<boolean>(false)
 
 const textareaRef = ref<HTMLTextAreaElement | null>(null)
+const typeRadioRefs = ref<(HTMLButtonElement | null)[]>([])
 const copySuccess = ref<boolean>(false)
 const actionFeedback = ref<{ type: 'info' | 'warn' | 'success'; text: string } | null>(null)
 
@@ -109,6 +110,33 @@ function handleTypeChange(type: SubmissionType) {
     selectedPage.value =
       incomingCustomPage.value?.path || contributeConfig.pages[0]?.path || '/前言/'
   }
+}
+
+function setTypeRadioRef(el: unknown, index: number) {
+  typeRadioRefs.value[index] = el instanceof HTMLButtonElement ? el : null
+}
+
+async function handleTypeKeydown(event: KeyboardEvent, index: number) {
+  const types = contributeConfig.submissionTypes
+  if (types.length === 0) return
+
+  let nextIndex = -1
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+    nextIndex = (index + 1) % types.length
+  } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+    nextIndex = (index - 1 + types.length) % types.length
+  } else if (event.key === 'Home') {
+    nextIndex = 0
+  } else if (event.key === 'End') {
+    nextIndex = types.length - 1
+  } else {
+    return
+  }
+
+  event.preventDefault()
+  handleTypeChange(types[nextIndex])
+  await nextTick()
+  typeRadioRefs.value[nextIndex]?.focus()
 }
 
 function handlePageSelectChange() {
@@ -557,15 +585,20 @@ async function handleOpenGithubIssue() {
 
         <!-- 投稿类型 -->
         <div class="wb-field">
-          <label class="wb-label">投稿类型</label>
-          <div class="wb-pill-group" role="radiogroup" aria-label="投稿类型">
+          <span id="wb-type-label" class="wb-label">投稿类型</span>
+          <div class="wb-pill-group" role="radiogroup" aria-labelledby="wb-type-label">
             <button
-              v-for="item in contributeConfig.submissionTypes"
+              v-for="(item, idx) in contributeConfig.submissionTypes"
               :key="item"
+              :ref="(el) => setTypeRadioRef(el, idx)"
               type="button"
+              role="radio"
+              :aria-checked="submissionType === item"
+              :tabindex="submissionType === item ? 0 : -1"
               class="wb-pill"
               :class="{ 'is-active': submissionType === item }"
               @click="handleTypeChange(item)"
+              @keydown="handleTypeKeydown($event, idx)"
             >
               {{ item }}
             </button>
@@ -1117,6 +1150,13 @@ async function handleOpenGithubIssue() {
   margin-bottom: 0.9rem;
 }
 
+.wb-pill:focus-visible,
+.wb-tool-btn:focus-visible,
+.wb-submit-btn:focus-visible {
+  outline: 2px solid var(--vp-c-brand-2);
+  outline-offset: 2px;
+}
+
 .wb-alert {
   padding: 0.6rem 0.8rem;
   border-radius: 8px;
@@ -1138,7 +1178,7 @@ async function handleOpenGithubIssue() {
 .wb-alert.is-warn {
   border: 1px solid var(--vp-c-warning-1, #b26a00);
   background-color: var(--vp-c-warning-soft, rgba(212, 136, 42, 0.14));
-  color: var(--vp-c-warning-1, #9a5b00);
+  color: #7a4700;
 }
 
 .dark .wb-alert.is-warn {

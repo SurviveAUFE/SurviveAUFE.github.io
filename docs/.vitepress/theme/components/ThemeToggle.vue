@@ -165,6 +165,18 @@ function handleToggle() {
   letter-spacing: 0.02em;
 }
 
+@media (min-width: 768px) and (max-width: 1023px) {
+  .aufe-theme-toggle {
+    width: 32px;
+    padding: 0;
+    margin-left: 4px;
+  }
+
+  .aufe-theme-toggle__text {
+    display: none !important;
+  }
+}
+
 @media (max-width: 420px) {
   .aufe-theme-toggle {
     height: 28px;
