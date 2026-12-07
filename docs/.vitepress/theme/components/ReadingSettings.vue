@@ -1,6 +1,5 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useData } from 'vitepress'
+<script lang="ts">
+import { reactive } from 'vue'
 
 type FontSizeKey = 'sm' | 'md' | 'lg' | 'xl'
 type WidthKey = 'standard' | 'wide' | 'full'
@@ -124,6 +123,11 @@ function resetPrefs() {
   applyPrefsToDom(sharedPrefs)
   persistPrefs(sharedPrefs)
 }
+</script>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useData } from 'vitepress'
 
 const props = withDefaults(
   defineProps<{
@@ -345,6 +349,7 @@ onBeforeUnmount(() => {
           type="button"
           class="aufe-reading__btn"
           :class="{ 'is-active': sharedPrefs.fontSize === opt.value }"
+          :aria-pressed="sharedPrefs.fontSize === opt.value"
           @click="updatePref('fontSize', opt.value)"
         >
           {{ opt.label }}
@@ -361,6 +366,7 @@ onBeforeUnmount(() => {
           type="button"
           class="aufe-reading__btn"
           :class="{ 'is-active': sharedPrefs.lineHeight === opt.value }"
+          :aria-pressed="sharedPrefs.lineHeight === opt.value"
           @click="updatePref('lineHeight', opt.value)"
         >
           {{ opt.label }}
