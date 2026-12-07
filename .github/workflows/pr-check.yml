@@ -143,7 +143,10 @@ jobs:
           globalThis.VITEPRESS_CONFIG = await resolveConfig('docs');
           const loadedPages = await createContentLoader('**/*.md').load();
           const frontmatterByUrl = new Map(
-            loadedPages.map((p) => [decodeURI(p.url).replace(/\.html$/, ''), p.frontmatter || {}])
+            loadedPages.map(({ url, frontmatter }) => [
+              globalThis.VITEPRESS_CONFIG.cleanUrls ? url : url.replace(/\.html$/, ''),
+              frontmatter || {},
+            ])
           );
 
           function docsFileToUrl(file) {
