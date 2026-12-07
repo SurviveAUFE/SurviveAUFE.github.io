@@ -23,6 +23,12 @@ export default defineConfig({
     math: true,
   },
 
+  vite: {
+    build: {
+      chunkSizeWarningLimit: 1000,
+    },
+  },
+
   themeConfig: {
     logo: '/logo.svg',
 
@@ -52,6 +58,7 @@ export default defineConfig({
           { text: '备考篇', link: '/备考篇/' },
         ],
       },
+      { text: '校友访谈', link: '/校友访谈/' },
       { text: '我要投稿', link: '/前言/投稿工作台' },
     ],
 
