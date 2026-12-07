@@ -547,21 +547,37 @@ async function handleOpenGithubIssue() {
       ? contributeConfig.issueTemplateNew
       : contributeConfig.issueTemplateEdit
 
-  const body = standardSubmissionText.value
-  const baseIssueUrl = `https://github.com/${contributeConfig.repo}/issues/new?template=${encodeURIComponent(
-    template
-  )}&title=${encodeURIComponent(issueTitle.value)}`
-  const fullIssueUrl = `${baseIssueUrl}&body=${encodeURIComponent(body)}`
+  const issueUrl = new URL(`https://github.com/${contributeConfig.repo}/issues/new`)
+  const fields = issueUrl.searchParams
+  fields.set('template', template)
+  const templateUrl = issueUrl.href
+  fields.set('title', issueTitle.value)
+  fields.set('campus', campus.value)
+  fields.set('attribution', displayNickname.value)
+  if (targetMeta.value.isNew) {
+    fields.set('section', newSection.value)
+    fields.set('article_title', targetMeta.value.title)
+    if (verifyTime.value.trim()) {
+      fields.set('attribution', `${displayNickname.value} · ${verifyTime.value.trim()}`)
+    }
+  } else {
+    fields.set('target_page', targetMeta.value.path)
+    fields.set('verified_at', verifyTime.value.trim())
+  }
+  const metadataUrl = issueUrl.href
+  fields.set('content', content.value.trim())
 
-  if (fullIssueUrl.length > URL_SAFE_LIMIT) {
-    const copied = await copyText(body)
+  if (issueUrl.href.length > URL_SAFE_LIMIT) {
+    const includeMetadata = metadataUrl.length <= URL_SAFE_LIMIT
+    const copy = copyText(includeMetadata ? content.value.trim() : standardSubmissionText.value)
+    window.open(includeMetadata ? metadataUrl : templateUrl, '_blank', 'noopener,noreferrer')
+    const copied = await copy
     actionFeedback.value = {
       type: copied ? 'warn' : 'info',
       text: copied
         ? '投稿内容较长，已自动为您复制！请在打开的 GitHub 审核单正文中按 Ctrl+V 粘贴后提交'
         : '投稿内容较长，请先点击「一键复制标准投稿包」，再粘贴到打开的 GitHub 审核单中。',
     }
-    window.open(baseIssueUrl, '_blank', 'noopener,noreferrer')
     return
   }
 
@@ -569,7 +585,7 @@ async function handleOpenGithubIssue() {
     type: 'success',
     text: '已在新标签页打开预填好的 GitHub 审核单，确认无误后提交即可。',
   }
-  window.open(fullIssueUrl, '_blank', 'noopener,noreferrer')
+  window.open(issueUrl.href, '_blank', 'noopener,noreferrer')
 }
 </script>
 
