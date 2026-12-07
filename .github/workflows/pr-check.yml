@@ -139,9 +139,60 @@ jobs:
           for (const f of changedMd) console.log(` - ${f}`);
 
           function stripCodePreservingLines(src) {
-            return src
-              .replace(/```[\s\S]*?```/g, (m) => m.replace(/[^\n]/g, ' '))
-              .replace(/`[^`\n]+`/g, (m) => ' '.repeat(m.length));
+            const lines = src.split('\n');
+            let fenceChar = '';
+            let fenceLen = 0;
+            const out = [];
+            for (const line of lines) {
+              const clean = line.endsWith('\r') ? line.slice(0, -1) : line;
+              const cr = line.endsWith('\r') ? '\r' : '';
+              if (!fenceChar) {
+                const open = clean.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+                if (open) {
+                  const ch = open[1][0];
+                  const info = open[2];
+                  if (ch !== '`' || !info.includes('`')) {
+                    fenceChar = ch;
+                    fenceLen = open[1].length;
+                    out.push(cr);
+                    continue;
+                  }
+                }
+                out.push(line);
+              } else {
+                const closeRe = new RegExp(`^ {0,3}${fenceChar}{${fenceLen},}[ \\t]*$`);
+                if (closeRe.test(clean)) {
+                  fenceChar = '';
+                  fenceLen = 0;
+                }
+                out.push(cr);
+              }
+            }
+            const withoutFences = out.join('\n');
+            return withoutFences.replace(/(?<!`)(`+)((?:(?!\n[ \t]*\n)[\s\S])*?)(?<!`)\1(?!`)/g, (m) =>
+              m.replace(/[^\n]/g, ' ')
+            );
+          }
+
+          function findInlineEventHandlers(stripped) {
+            const hits = [];
+            const tagRegex = /<[a-zA-Z][a-zA-Z0-9:-]*(?:[\s/](?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+            let tagMatch;
+            while ((tagMatch = tagRegex.exec(stripped)) !== null) {
+              const tagText = tagMatch[0];
+              const withoutQuotes = tagText.replace(/"[^"]*"|'[^']*'/g, (q) => ' '.repeat(q.length));
+              const attrRegex = /(?:[\s/])(on[a-z]+)\s*=/gi;
+              let attrMatch;
+              while ((attrMatch = attrRegex.exec(withoutQuotes)) !== null) {
+                const absIdx = tagMatch.index + attrMatch.index + attrMatch[0].indexOf(attrMatch[1]);
+                const line = stripped.slice(0, absIdx).split(/\r?\n/).length;
+                hits.push({
+                  line,
+                  sample: `${attrMatch[1].toLowerCase()}=`,
+                });
+              }
+            }
+            return hits;
           }
 
           const rules = [
@@ -158,13 +209,6 @@ jobs:
               stripCode: true,
               message: '禁止在 Markdown 中嵌入 <iframe> 标签',
               mask: (m) => m,
-            },
-            {
-              name: 'XSS_INLINE_EVENT_HANDLER',
-              regex: /<[^>]*\bon[a-z]+\s*=/gi,
-              stripCode: true,
-              message: '禁止在 HTML 标签中使用内联事件处理器（如 onclick=/onerror=）',
-              mask: (m) => m.slice(0, 48),
             },
             {
               name: 'XSS_JAVASCRIPT_URI',
@@ -214,6 +258,15 @@ jobs:
                 rule: 'UTF8_BOM',
                 sample: 'U+FEFF',
                 message: '文件包含 UTF-8 BOM，请改用无 BOM 的 UTF-8 保存',
+              });
+            }
+            for (const ev of findInlineEventHandlers(stripped)) {
+              violations.push({
+                file,
+                line: ev.line,
+                rule: 'XSS_INLINE_EVENT_HANDLER',
+                sample: ev.sample,
+                message: '禁止在 HTML 标签中使用内联事件处理器（如 onclick=/onerror=）',
               });
             }
             for (const rule of rules) {
