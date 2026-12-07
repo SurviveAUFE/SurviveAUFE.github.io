@@ -25,7 +25,7 @@ hero:
 features:
   - icon: 🧭
     title: 新生指引与校园生活
-    details: 关于入学，关于安财，关于龙湖东西区宿舍、选课、食堂和日常出行。
+    details: 关于入学、军训摸底、信息素养，以及龙湖东西区宿舍、地图认路、食堂、选课和日常出行。
     link: /入学篇/
     linkText: 进入入学篇
   - icon: 📚
@@ -35,7 +35,7 @@ features:
     linkText: 进入研学篇
   - icon: 📈
     title: 专业与跨界路线
-    details: 会计考证、金融数据、法学法考、外语新传、AI 跨界与秋招考公，按四年节奏讲透取舍。
+    details: 会计考证、金融数据、法学法考、外语新传、AI 跨界、秋招考公与海外港澳升学，按四年节奏讲透取舍。
     link: /路线篇/
     linkText: 探索路线篇
   - icon: 🎓
@@ -45,7 +45,7 @@ features:
     linkText: 查看保研篇
   - icon: 📝
     title: 考研与选校
-    details: 经管学硕和金融、会计、应统专硕怎么选学校、怎么定梯度、怎么稳住复习节奏。
+    details: 经管学硕专硕及法学、文传方向怎么选学校、怎么定梯度、怎么稳住全年复习节奏。
     link: /考研篇/
     linkText: 查看考研篇
   - icon: 🏅
