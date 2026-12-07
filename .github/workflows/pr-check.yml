@@ -147,7 +147,7 @@ jobs:
 
           function findInlineEventHandlers(htmlSource, baseLine) {
             const hits = [];
-            const tagRe = /<[a-zA-Z][a-zA-Z0-9:-]*(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+            const tagRe = /<[a-zA-Z][a-zA-Z0-9-]*(?::[a-zA-Z][a-zA-Z0-9-]*)?(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
             let tagMatch;
             while ((tagMatch = tagRe.exec(htmlSource)) !== null) {
               const attrsText = tagMatch[1];
@@ -318,9 +318,15 @@ jobs:
                 });
               }
             }
-            const bodyForMd = content
-              .replace(/^\uFEFF/, '')
-              .replace(/^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/, (m) => m.replace(/[^\n]/g, ''));
+            const contentNoBom = content.replace(/^\uFEFF/, '');
+            const fmMatch = contentNoBom.match(/^---\r?\n([\s\S]*?)\r?\n---(?=\r?\n|$)/);
+            if (fmMatch) {
+              scanHtmlText(file, fmMatch[1], 2, violations);
+            }
+            const bodyForMd = contentNoBom.replace(
+              /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/,
+              (m) => m.replace(/[^\n]/g, '')
+            );
             const tokens = md.parse(bodyForMd, {});
             walkTokens(file, tokens, 1, violations);
           }
