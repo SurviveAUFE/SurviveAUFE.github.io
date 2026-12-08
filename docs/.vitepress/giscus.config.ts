@@ -13,6 +13,8 @@ export interface GiscusConfig {
   mapping: 'pathname' | 'url' | 'title' | 'og:title' | 'specific' | 'number'
   /** 界面语言 */
   lang: string
+  /** 是否开启严格标题匹配（'0' | '1'） */
+  strict?: '0' | '1'
   /** 是否启用评论反应 */
   reactionsEnabled?: '0' | '1'
   /** 评论框位置 */
@@ -24,6 +26,7 @@ export interface GiscusConfig {
  *
  * 注：若评论区在页面上提示未安装 Giscus App，请仓库管理员前往
  * https://github.com/apps/giscus 为 b1ue13e/SurviveAUFE 授权安装即可。
+ * 仓库已有公开 Discussions（如 #1），保持 strict: '0' 以免孤立既有讨论。
  */
 export const giscusConfig: GiscusConfig = {
   enabled: true,
@@ -33,6 +36,7 @@ export const giscusConfig: GiscusConfig = {
   categoryId: 'DIC_kwDOWJvuIM4DM3dO',
   mapping: 'pathname',
   lang: 'zh-CN',
+  strict: '0',
   reactionsEnabled: '1',
   inputPosition: 'top',
 }

@@ -5,6 +5,7 @@ import giscusConfig from '../../giscus.config'
 
 const GISCUS_ORIGIN = 'https://giscus.app'
 const GISCUS_CSS_ID = 'giscus-css'
+const MAX_GISCUS_HEIGHT = 20000
 
 const { frontmatter, isDark } = useData()
 const route = useRoute()
@@ -35,6 +36,7 @@ function ensureGiscusCss() {
   const link = document.createElement('link')
   link.id = GISCUS_CSS_ID
   link.rel = 'stylesheet'
+  link.referrerPolicy = 'strict-origin-when-cross-origin'
   link.href = `${GISCUS_ORIGIN}/default.css`
   document.head.prepend(link)
 }
@@ -48,26 +50,54 @@ function getMetaContent(name: string, includeOg = false): string {
   return el?.content || ''
 }
 
+function readStoredSession(): string {
+  try {
+    const raw = localStorage.getItem('giscus-session')
+    if (!raw) return ''
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed === 'string') return parsed
+    localStorage.removeItem('giscus-session')
+  } catch {
+    try {
+      localStorage.removeItem('giscus-session')
+    } catch {
+      /* 忽略存储受限场景 */
+    }
+  }
+  return ''
+}
+
+function writeStoredSession(session: string) {
+  try {
+    localStorage.setItem('giscus-session', JSON.stringify(session))
+  } catch {
+    /* 忽略无痕模式或存储受限 */
+  }
+}
+
+function clearStoredSession() {
+  try {
+    localStorage.removeItem('giscus-session')
+  } catch {
+    /* 忽略存储受限场景 */
+  }
+}
+
 function resolveSessionAndOrigin(): { origin: string; session: string } {
   const url = new URL(window.location.href)
   const urlSession = url.searchParams.get('giscus') || ''
   let session = ''
-  const storedSession = localStorage.getItem('giscus-session')
 
   url.searchParams.delete('giscus')
   url.hash = ''
   const origin = url.toString()
 
   if (urlSession) {
-    localStorage.setItem('giscus-session', JSON.stringify(urlSession))
+    writeStoredSession(urlSession)
     history.replaceState(undefined, document.title, origin)
     session = urlSession
-  } else if (storedSession) {
-    try {
-      session = JSON.parse(storedSession) || ''
-    } catch {
-      localStorage.removeItem('giscus-session')
-    }
+  } else {
+    session = readStoredSession()
   }
 
   return { origin, session }
@@ -85,7 +115,8 @@ function buildWidgetUrl(origin: string, session: string): string {
   params.set('repoId', giscusConfig.repoId)
   params.set('category', giscusConfig.category)
   params.set('categoryId', giscusConfig.categoryId)
-  params.set('strict', '0')
+  // b1ue13e/SurviveAUFE 已有公开 Discussions，保持 strict='0' 以避免孤立既有评论
+  params.set('strict', giscusConfig.strict ?? '0')
   params.set('description', getMetaContent('description', true))
   params.set('backLink', getMetaContent('giscus:backlink') || origin)
 
@@ -124,29 +155,33 @@ function updateGiscusTheme(theme: string) {
 
 function handleGiscusMessage(event: MessageEvent) {
   if (event.origin !== GISCUS_ORIGIN) return
+  const iframe =
+    containerRef.value?.querySelector<HTMLIFrameElement>('iframe.giscus-frame') ?? activeIframe
+  if (!iframe?.contentWindow || event.source !== iframe.contentWindow) return
+
   const data = event.data
   if (typeof data !== 'object' || !data || !('giscus' in data)) return
   const giscusData = (data as { giscus?: Record<string, unknown> }).giscus
-  if (!giscusData) return
+  if (!giscusData || typeof giscusData !== 'object') return
 
-  const iframe = containerRef.value?.querySelector<HTMLIFrameElement>('iframe.giscus-frame')
-  if (typeof giscusData.resizeHeight === 'number' && iframe) {
-    iframe.style.height = `${giscusData.resizeHeight}px`
+  if (typeof giscusData.resizeHeight === 'number' && Number.isFinite(giscusData.resizeHeight)) {
+    const clampedHeight = Math.min(MAX_GISCUS_HEIGHT, Math.max(0, Math.round(giscusData.resizeHeight)))
+    iframe.style.height = `${clampedHeight}px`
   }
-  if (giscusData.signOut && iframe) {
-    localStorage.removeItem('giscus-session')
+  if (giscusData.signOut) {
+    clearStoredSession()
     currentSession = ''
     const { origin } = resolveSessionAndOrigin()
     iframe.src = buildWidgetUrl(origin, '')
-  } else if (typeof giscusData.error === 'string' && iframe) {
+  } else if (typeof giscusData.error === 'string') {
     const err = giscusData.error
     if (
       err.includes('Bad credentials') ||
       err.includes('Invalid state value') ||
       err.includes('State has expired')
     ) {
-      if (localStorage.getItem('giscus-session') !== null) {
-        localStorage.removeItem('giscus-session')
+      if (readStoredSession()) {
+        clearStoredSession()
         currentSession = ''
         const { origin } = resolveSessionAndOrigin()
         iframe.src = buildWidgetUrl(origin, '')
@@ -174,7 +209,7 @@ function clearContainer() {
   activeIframe = null
   activeIframeLoadHandler = null
   if (containerRef.value) {
-    containerRef.value.innerHTML = ''
+    containerRef.value.replaceChildren()
   }
 }
 
@@ -200,6 +235,7 @@ function mountGiscus() {
   iframe.title = 'Comments'
   iframe.setAttribute('scrolling', 'no')
   iframe.setAttribute('allow', 'clipboard-write')
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin'
   iframe.loading = 'lazy'
   iframe.src = buildWidgetUrl(origin, currentSession)
   iframe.style.opacity = '0'

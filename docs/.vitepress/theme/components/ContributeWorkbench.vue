@@ -35,7 +35,8 @@ const actionFeedback = ref<{ type: 'info' | 'warn' | 'success'; text: string } |
 const PHONE_REGEX = /(?<!\d)1[3-9]\d{9}(?!\d)/g
 const ID_CARD_REGEX =
   /(?<!\d)[1-9]\d{5}(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)/g
-const SCRIPT_REGEX = /<script\b|javascript:|onerror\s*=|onload\s*=/gi
+const UNSAFE_SYNTAX_REGEX =
+  /<\/?(?:script|iframe|svg|object|embed)\b|\b(?:javascript|vbscript|data)\s*:|\bon[a-z]+\s*=|\bv-html\b|\bv-on\s*:|\B@[a-z][a-z0-9_.-]*\s*=|\{\{[\s\S]*?\}\}/gi
 
 function safeDecode(input: string): string {
   try {
@@ -49,6 +50,7 @@ function normalizePath(raw: string): string {
   let path = safeDecode(raw.trim())
   if (!path) return ''
   path = path.replace(/\.(html|md)$/i, '').replace(/\/index$/, '/')
+  path = path.replace(/^\/+/, '/')
   if (!path.startsWith('/')) {
     path = `/${path}`
   }
@@ -59,7 +61,7 @@ onMounted(() => {
   if (typeof window === 'undefined') return
   const params = new URLSearchParams(window.location.search)
   const rawPage = params.get('page') || ''
-  const rawTitle = (params.get('title') || '').trim()
+  const rawTitle = (params.get('title') || '').trim().slice(0, 120)
 
   if (!rawPage) return
 
@@ -72,7 +74,7 @@ onMounted(() => {
     return
   }
 
-  const normalized = normalizePath(rawPage)
+  const normalized = normalizePath(rawPage).slice(0, 200)
   const matched = contributeConfig.pages.find(
     (item) =>
       item.path === normalized ||
@@ -197,12 +199,12 @@ const validationIssues = computed<ValidationIssue[]>(() => {
     })
   }
 
-  const scriptMatches = combined.match(SCRIPT_REGEX)
-  if (scriptMatches && scriptMatches.length > 0) {
+  const unsafeMatches = combined.match(UNSAFE_SYNTAX_REGEX)
+  if (unsafeMatches && unsafeMatches.length > 0) {
     issues.push({
       code: 'script',
       level: 'error',
-      message: `检测到潜在不安全脚本片段（${scriptMatches[0]}）。请移除后再提交。`,
+      message: `检测到潜在不安全标签、协议或模板语法（${unsafeMatches[0]}）。请移除后再提交。`,
     })
   }
 
