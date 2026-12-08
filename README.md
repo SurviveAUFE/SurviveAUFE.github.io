@@ -31,7 +31,7 @@ pnpm preview
 站点内置零外部 npm 依赖的 [Giscus](https://giscus.app/zh-CN) 评论组件，并已完成仓库侧配置：
 
 - **仓库配置就绪**：目标仓库 `b1ue13e/SurviveAUFE` 已开启 GitHub Discussions，并在 `docs/.vitepress/giscus.config.ts` 中配置真实 `repoId`（`R_kgDOWJvuIA`）、分类 `Announcements`（`categoryId: DIC_kwDOWJvuIM4DM3dO`）及 `enabled: true`。
-- **当前 App 安装状态**：接口检查显示 Giscus GitHub App 尚未在 `b1ue13e/SurviveAUFE` 上完成授权安装（`giscus.app/api/discussions` 返回 `403`）。仓库管理员前往 [github.com/apps/giscus](https://github.com/apps/giscus) 为本仓库完成授权后，全站文档底部评论区即可正常加载。
+- **评论区状态**：Giscus GitHub App 已可在关联 Discussions 上工作，后续若需调整评论分类或权限，只需在仓库的 [github.com/apps/giscus](https://github.com/apps/giscus) 与 GitHub Discussions 设置中确认授权即可。
 
 ## GitHub Pages 部署
 
@@ -65,7 +65,8 @@ pnpm preview
 仓库已启用 `.github/workflows/pr-check.yml`，所有向 `main` 分支发起的 Pull Request 均会自动执行以下检查：
 
 1. **全站构建与死链校验**：自动运行 `pnpm install --frozen-lockfile || pnpm install` 与 `pnpm build`，拦截断链、错误站内路径及 Vue/Markdown 模板语法报错。
-2. **Markdown 安全与隐私扫描**：自动检查本次 PR 新增或改动的 `.md` 文件，若命中 `<script` 注入标签、`javascript:` 协议链接或疑似未脱敏的 11 位个人手机号，工作流将直接失败拦截并给出定位提示。
+2. **Markdown 安全与隐私扫描**：自动检查本次 PR 新增或改动的 `.md` 文件，若命中 `<script` / `<iframe>` / 内联事件、`javascript:` 协议链接、疑似未脱敏的 11 位个人手机号或 18 位身份证号、破折号、弯引号及废旧邮箱，工作流将直接失败拦截并给出定位提示。
+3. **目录与投稿配置一致性校验**：核验每篇 `docs/**/*.md` 文档是否已同步加入 `config.mts` 侧边栏与 `contribute.config.ts` 投稿清单，并校验两侧不存在失效路径。
 
 更详细的写作规范与征集方向，请参阅站内「[贡献指南](./docs/前言/贡献指南.md)」与「[征集](./docs/前言/征集.md)」。
 

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://b1ue13e.github.io/SurviveAUFE/sitemap.xml

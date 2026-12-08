@@ -1,22 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import contributeConfig from '../../contribute.config'
+import WorkbenchInline from './WorkbenchInline.vue'
+import { parsePreviewBlocks, type PreviewBlock } from '../utils/contributeWorkbench'
 
 type SubmissionType = '纠错勘误' | '补充校内信息' | '新增攻略'
-
-interface InlineSegment {
-  kind: 'text' | 'bold' | 'code'
-  value: string
-}
-
-type PreviewBlock =
-  | { kind: 'h2' | 'h3' | 'h4'; segments: InlineSegment[] }
-  | { kind: 'quote'; lines: InlineSegment[][] }
-  | { kind: 'tip'; title: string; lines: InlineSegment[][] }
-  | { kind: 'ul' | 'ol'; items: InlineSegment[][] }
-  | { kind: 'code'; text: string }
-  | { kind: 'hr' }
-  | { kind: 'p'; segments: InlineSegment[] }
 
 interface ValidationIssue {
   code: 'phone' | 'idcard' | 'script' | 'short' | 'long'
@@ -255,134 +243,7 @@ const disabledReason = computed(() => {
   return ''
 })
 
-function tokenizeInline(line: string): InlineSegment[] {
-  const segments: InlineSegment[] = []
-  const tokenRegex = /(\*\*[^*]+\*\*|`[^`]+`)/g
-  let lastIndex = 0
-  let match: RegExpExecArray | null
-
-  while ((match = tokenRegex.exec(line)) !== null) {
-    if (match.index > lastIndex) {
-      segments.push({
-        kind: 'text',
-        value: line.slice(lastIndex, match.index),
-      })
-    }
-    const token = match[0]
-    if (token.startsWith('**') && token.endsWith('**')) {
-      segments.push({ kind: 'bold', value: token.slice(2, -2) })
-    } else if (token.startsWith('`') && token.endsWith('`')) {
-      segments.push({ kind: 'code', value: token.slice(1, -1) })
-    }
-    lastIndex = tokenRegex.lastIndex
-  }
-
-  if (lastIndex < line.length) {
-    segments.push({ kind: 'text', value: line.slice(lastIndex) })
-  }
-
-  return segments.length > 0 ? segments : [{ kind: 'text', value: '' }]
-}
-
-const previewBlocks = computed<PreviewBlock[]>(() => {
-  const raw = content.value.replace(/\r\n/g, '\n')
-  if (!raw.trim()) return []
-
-  const lines = raw.split('\n')
-  const blocks: PreviewBlock[] = []
-  let i = 0
-
-  while (i < lines.length) {
-    const line = lines[i]
-    const trimmed = line.trim()
-
-    if (!trimmed) {
-      i += 1
-      continue
-    }
-
-    if (trimmed.startsWith('```')) {
-      const codeLines: string[] = []
-      i += 1
-      while (i < lines.length && !lines[i].trim().startsWith('```')) {
-        codeLines.push(lines[i])
-        i += 1
-      }
-      if (i < lines.length && lines[i].trim().startsWith('```')) {
-        i += 1
-      }
-      blocks.push({ kind: 'code', text: codeLines.join('\n') })
-      continue
-    }
-
-    if (/^:::\s*tip/i.test(trimmed)) {
-      const title = trimmed.replace(/^:::\s*tip\s*/i, '').trim() || '社区提示'
-      const innerLines: InlineSegment[][] = []
-      i += 1
-      while (i < lines.length && lines[i].trim() !== ':::') {
-        if (lines[i].trim()) {
-          innerLines.push(tokenizeInline(lines[i]))
-        }
-        i += 1
-      }
-      if (i < lines.length && lines[i].trim() === ':::') {
-        i += 1
-      }
-      blocks.push({ kind: 'tip', title, lines: innerLines })
-      continue
-    }
-
-    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
-      blocks.push({ kind: 'hr' })
-      i += 1
-      continue
-    }
-
-    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/)
-    if (headingMatch) {
-      const level = headingMatch[1].length
-      const kind = level <= 2 ? 'h2' : level === 3 ? 'h3' : 'h4'
-      blocks.push({ kind, segments: tokenizeInline(headingMatch[2]) })
-      i += 1
-      continue
-    }
-
-    if (trimmed.startsWith('>')) {
-      const quoteLines: InlineSegment[][] = []
-      while (i < lines.length && lines[i].trim().startsWith('>')) {
-        quoteLines.push(tokenizeInline(lines[i].trim().replace(/^>\s?/, '')))
-        i += 1
-      }
-      blocks.push({ kind: 'quote', lines: quoteLines })
-      continue
-    }
-
-    if (/^[-*]\s+/.test(trimmed)) {
-      const items: InlineSegment[][] = []
-      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
-        items.push(tokenizeInline(lines[i].trim().replace(/^[-*]\s+/, '')))
-        i += 1
-      }
-      blocks.push({ kind: 'ul', items })
-      continue
-    }
-
-    if (/^\d+\.\s+/.test(trimmed)) {
-      const items: InlineSegment[][] = []
-      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
-        items.push(tokenizeInline(lines[i].trim().replace(/^\d+\.\s+/, '')))
-        i += 1
-      }
-      blocks.push({ kind: 'ol', items })
-      continue
-    }
-
-    blocks.push({ kind: 'p', segments: tokenizeInline(line) })
-    i += 1
-  }
-
-  return blocks
-})
+const previewBlocks = computed<PreviewBlock[]>(() => parsePreviewBlocks(content.value))
 
 async function insertSnippet(snippet: string) {
   const el = textareaRef.value
@@ -759,6 +620,17 @@ async function handleOpenGithubIssue() {
             >
               + 社区征集提示块
             </button>
+            <button
+              type="button"
+              class="wb-tool-btn"
+              @click="
+                insertSnippet(
+                  '\n| 项目 | 说明 |\n| :--- | :--- |\n| 核实地点 | |\n| 实测情况 | |\n'
+                )
+              "
+            >
+              + 表格
+            </button>
           </div>
 
           <textarea
@@ -886,73 +758,68 @@ async function handleOpenGithubIssue() {
 
         <div class="wb-preview-canvas">
           <p v-if="previewBlocks.length === 0" class="wb-preview-empty">
-            在左边写下内容，这里会实时显示排版效果。支持二级、三级标题、无序和有序列表、引用块与
-            <code>::: tip</code> 社区征集提示块，所有输入都只做纯文本渲染。
+            在左边写下内容，这里会实时显示排版效果。支持二级/三级标题、列表、表格、链接、引用块与
+            <code>::: tip / info / warning</code> 容器，所有输入都只做纯文本安全渲染。
           </p>
 
           <template v-for="(block, idx) in previewBlocks" :key="idx">
             <h2 v-if="block.kind === 'h2'" class="wb-pv-h2">
-              <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
-                <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                <template v-else>{{ seg.value }}</template>
-              </template>
+              <WorkbenchInline :segments="block.segments" />
             </h2>
 
             <h3 v-else-if="block.kind === 'h3'" class="wb-pv-h3">
-              <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
-                <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                <template v-else>{{ seg.value }}</template>
-              </template>
+              <WorkbenchInline :segments="block.segments" />
             </h3>
 
             <h4 v-else-if="block.kind === 'h4'" class="wb-pv-h4">
-              <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
-                <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                <template v-else>{{ seg.value }}</template>
-              </template>
+              <WorkbenchInline :segments="block.segments" />
             </h4>
 
-            <div v-else-if="block.kind === 'tip'" class="wb-pv-tip">
+            <div
+              v-else-if="block.kind === 'tip'"
+              class="wb-pv-tip"
+              :class="`is-${block.variant}`"
+            >
               <div class="wb-pv-tip-title">{{ block.title }}</div>
               <p v-for="(lineSegs, lIdx) in block.lines" :key="lIdx" class="wb-pv-p">
-                <template v-for="(seg, sIdx) in lineSegs" :key="sIdx">
-                  <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                  <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                  <template v-else>{{ seg.value }}</template>
-                </template>
+                <WorkbenchInline :segments="lineSegs" />
               </p>
+            </div>
+
+            <div v-else-if="block.kind === 'table'" class="wb-pv-table-wrap">
+              <table class="wb-pv-table">
+                <thead>
+                  <tr>
+                    <th v-for="(cellSegs, hIdx) in block.headers" :key="hIdx">
+                      <WorkbenchInline :segments="cellSegs" />
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(row, rIdx) in block.rows" :key="rIdx">
+                    <td v-for="(cellSegs, cIdx) in row" :key="cIdx">
+                      <WorkbenchInline :segments="cellSegs" />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <blockquote v-else-if="block.kind === 'quote'" class="wb-pv-quote">
               <p v-for="(lineSegs, lIdx) in block.lines" :key="lIdx" class="wb-pv-p">
-                <template v-for="(seg, sIdx) in lineSegs" :key="sIdx">
-                  <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                  <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                  <template v-else>{{ seg.value }}</template>
-                </template>
+                <WorkbenchInline :segments="lineSegs" />
               </p>
             </blockquote>
 
             <ul v-else-if="block.kind === 'ul'" class="wb-pv-list">
               <li v-for="(itemSegs, lIdx) in block.items" :key="lIdx">
-                <template v-for="(seg, sIdx) in itemSegs" :key="sIdx">
-                  <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                  <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                  <template v-else>{{ seg.value }}</template>
-                </template>
+                <WorkbenchInline :segments="itemSegs" />
               </li>
             </ul>
 
             <ol v-else-if="block.kind === 'ol'" class="wb-pv-list is-ordered">
               <li v-for="(itemSegs, lIdx) in block.items" :key="lIdx">
-                <template v-for="(seg, sIdx) in itemSegs" :key="sIdx">
-                  <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                  <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                  <template v-else>{{ seg.value }}</template>
-                </template>
+                <WorkbenchInline :segments="itemSegs" />
               </li>
             </ol>
 
@@ -961,11 +828,7 @@ async function handleOpenGithubIssue() {
             <hr v-else-if="block.kind === 'hr'" class="wb-pv-hr" />
 
             <p v-else class="wb-pv-p">
-              <template v-for="(seg, sIdx) in block.segments" :key="sIdx">
-                <strong v-if="seg.kind === 'bold'">{{ seg.value }}</strong>
-                <code v-else-if="seg.kind === 'code'">{{ seg.value }}</code>
-                <template v-else>{{ seg.value }}</template>
-              </template>
+              <WorkbenchInline :segments="block.segments" />
             </p>
           </template>
         </div>
@@ -1429,11 +1292,64 @@ async function handleOpenGithubIssue() {
   background-color: var(--vp-custom-block-tip-bg, var(--vp-c-brand-soft));
 }
 
+.wb-pv-tip.is-info {
+  border-color: var(--vp-c-divider);
+  background-color: var(--vp-c-bg-soft);
+}
+
+.wb-pv-tip.is-warning {
+  border-color: rgba(212, 136, 42, 0.4);
+  background-color: rgba(212, 136, 42, 0.08);
+}
+
+.dark .wb-pv-tip.is-warning {
+  border-color: rgba(243, 184, 85, 0.35);
+  background-color: rgba(243, 184, 85, 0.09);
+}
+
 .wb-pv-tip-title {
   font-weight: 700;
   font-size: 0.86rem;
   color: var(--vp-custom-block-tip-text, var(--vp-c-brand-1));
   margin-bottom: 0.25rem;
+}
+
+.wb-pv-tip.is-info .wb-pv-tip-title {
+  color: var(--vp-c-text-1);
+}
+
+.wb-pv-tip.is-warning .wb-pv-tip-title {
+  color: var(--aufe-gold-1, #b26a00);
+}
+
+.wb-pv-table-wrap {
+  margin: 0.65rem 0;
+  overflow-x: auto;
+}
+
+.wb-pv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.wb-pv-table th,
+.wb-pv-table td {
+  padding: 0.42rem 0.6rem;
+  border: 1px solid var(--vp-c-divider);
+  text-align: left;
+  vertical-align: top;
+}
+
+.wb-pv-table th {
+  font-weight: 600;
+  background-color: var(--vp-c-bg-soft);
+}
+
+:deep(.wb-pv-link) {
+  color: var(--vp-c-brand-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .wb-pv-quote {
