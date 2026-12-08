@@ -347,6 +347,7 @@ describe('security-check: Vue SFC template injection', () => {
     '<img :src="evilUrl" />',
     '<div :[attrName]="label">go</div>',
     '<span :[attrName]="label">go</span>',
+    '<span :[attrName]="a*b*c">hi</span>',
     '<span @[ev]="x">hi</span>',
     '<div :title="a*b*">hi</div>',
     '<div><span :[attrName]="a*b*c">hi</span></div>',

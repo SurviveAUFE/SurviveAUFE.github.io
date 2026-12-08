@@ -473,6 +473,15 @@ export function scanFrontmatter(file, contentNoBom, violations) {
   }
 }
 
+const INLINE_MARKUP_TOKENS = new Set([
+  'em_open',
+  'em_close',
+  'strong_open',
+  'strong_close',
+  's_open',
+  's_close',
+]);
+
 function collectInlineSegments(children, { splitFormatting = false } = {}) {
   const segments = [];
   let current = '';
@@ -488,6 +497,14 @@ function collectInlineSegments(children, { splitFormatting = false } = {}) {
     for (const child of nodes) {
       if (child.type === 'code_inline' || child.type.startsWith('math')) {
         flush();
+        continue;
+      }
+      if (splitFormatting && INLINE_MARKUP_TOKENS.has(child.type)) {
+        if (child.markup) {
+          current += child.markup;
+        } else {
+          flush();
+        }
         continue;
       }
       if (splitFormatting && (child.type.endsWith('_open') || child.type.endsWith('_close'))) {
