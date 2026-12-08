@@ -325,22 +325,68 @@
   line-height: var(--aufe-doc-line-height, 1.78);
 }
 
+/* 宽敞模式在超宽屏适度放宽全局容器上限 */
+html[data-aufe-width='wide'] {
+  --vp-layout-max-width: 1680px;
+}
+
 @media (min-width: 768px) {
-  html[data-aufe-width='wide'] .VPDoc .content,
-  html[data-aufe-width='wide'] .VPDoc:not(.has-sidebar) .content,
-  html[data-aufe-width='wide'] .VPDoc .content-container,
-  html[data-aufe-width='wide'] .VPDoc.has-aside .content-container {
-    max-width: 900px;
+  html[data-aufe-width='wide'] .VPDoc {
+    padding-left: 20px;
+    padding-right: 20px;
   }
 
   html[data-aufe-width='wide'] .VPDoc .container {
-    max-width: 1220px;
+    max-width: 1200px;
   }
 
-  html[data-aufe-width='full'] .VPDoc,
+  html[data-aufe-width='wide'] .VPDoc .content,
+  html[data-aufe-width='wide'] .VPDoc:not(.has-sidebar) .content {
+    max-width: 960px;
+    min-width: 0;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  html[data-aufe-width='wide'] .VPDoc .content-container,
+  html[data-aufe-width='wide'] .VPDoc.has-aside .content-container {
+    max-width: 920px;
+  }
+
+  html[data-aufe-width='wide'] .VPDoc .aside {
+    max-width: 216px;
+    padding-left: 16px;
+  }
+
+  html[data-aufe-width='wide'] .VPDoc .aside-container,
+  html[data-aufe-width='wide'] .VPDoc .aside-curtain {
+    width: 200px;
+  }
+
+  /* 铺满模式：收起右侧目录，释放正文区宽度但保留左侧导航树 */
+  html[data-aufe-width='full'] .VPDoc .aside {
+    display: none !important;
+  }
+
+  html[data-aufe-width='full'] .VPDoc {
+    max-width: 100%;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
   html[data-aufe-width='full'] .VPDoc .container,
+  html[data-aufe-width='full'] .VPDoc:not(.has-sidebar) .container {
+    max-width: 100%;
+  }
+
   html[data-aufe-width='full'] .VPDoc .content,
-  html[data-aufe-width='full'] .VPDoc:not(.has-sidebar) .content,
+  html[data-aufe-width='full'] .VPDoc:not(.has-sidebar) .content {
+    max-width: 100%;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
   html[data-aufe-width='full'] .VPDoc .content-container,
   html[data-aufe-width='full'] .VPDoc.has-aside .content-container {
     max-width: 100%;
@@ -348,6 +394,33 @@
 
   .VPDoc .content-container {
     min-width: 0;
+  }
+}
+
+@media (min-width: 1440px) {
+  /* 在常规双栏下为铺满模式解除 1440px 外框居中锁死 */
+  html[data-aufe-width='full']:not([data-aufe-focus='true']) .VPContent.has-sidebar {
+    padding-left: var(--vp-sidebar-width);
+    padding-right: 0;
+  }
+
+  html[data-aufe-width='full']:not([data-aufe-focus='true']) .VPSidebar {
+    padding-left: 32px;
+    width: var(--vp-sidebar-width);
+  }
+
+  html[data-aufe-width='full']:not([data-aufe-focus='true']) .VPNavBar.has-sidebar .title {
+    padding-left: 32px;
+    width: var(--vp-sidebar-width);
+  }
+
+  html[data-aufe-width='full']:not([data-aufe-focus='true']) .VPNavBar.has-sidebar .content {
+    padding-left: var(--vp-sidebar-width);
+    padding-right: 32px;
+  }
+
+  html[data-aufe-width='full']:not([data-aufe-focus='true']) .VPNavBar.has-sidebar .divider {
+    padding-left: var(--vp-sidebar-width);
   }
 }
 
@@ -399,6 +472,10 @@
 
   html[data-aufe-focus='true'] .VPLocalNav.has-sidebar {
     padding-left: 0;
+  }
+
+  html[data-aufe-focus='true'][data-aufe-width='full'] .VPNavBar.has-sidebar .container {
+    max-width: 100%;
   }
 }
 

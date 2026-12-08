@@ -41,10 +41,10 @@ const fontOptions: { value: FontSizeKey; label: string }[] = [
   { value: 'xl', label: '特大' },
 ]
 
-const widthOptions: { value: WidthKey; label: string }[] = [
-  { value: 'standard', label: '标准' },
-  { value: 'wide', label: '宽敞' },
-  { value: 'full', label: '铺满' },
+const widthOptions: { value: WidthKey; label: string; title: string }[] = [
+  { value: 'standard', label: '标准', title: '标准：经典居中栏宽' },
+  { value: 'wide', label: '宽敞', title: '宽敞：加宽正文并保留右侧目录' },
+  { value: 'full', label: '铺满', title: '铺满：收起右侧目录，正文铺满视口' },
 ]
 
 const lineHeightOptions: { value: LineHeightKey; label: string }[] = [
@@ -277,6 +277,7 @@ onBeforeUnmount(() => {
             class="aufe-reading__btn"
             :class="{ 'is-active': sharedPrefs.width === opt.value }"
             :aria-pressed="sharedPrefs.width === opt.value"
+            :title="opt.title"
             @click="updatePref('width', opt.value)"
           >
             {{ opt.label }}
