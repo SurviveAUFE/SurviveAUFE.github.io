@@ -47,6 +47,11 @@ describe('security-check: legitimate content allowed', () => {
     assert.deepEqual(violations, []);
   });
 
+  test('preserves token boundaries around inline code spans (no invented tag)', async () => {
+    const violations = await scan('First <me`example`ta> then continue.');
+    assert.deepEqual(violations, []);
+  });
+
   test('allows MathJax inline and block formulas including braces', async () => {
     const content = [
       '# 公式测试',
@@ -168,6 +173,64 @@ describe('security-check: dangerous HTML tags & frontmatter', () => {
         [{ rule: 'XSS_DANGEROUS_HTML_TAG', sample: '<meta' }]
       );
     }
+  });
+
+  test('detects head entries after multiline plain scalars and through YAML aliases', async () => {
+    const multilineDesc = [
+      '---',
+      'description: first line of plain text',
+      '  second line of plain text',
+      'head:',
+      "  - ['meta', { name: 'description', content: 'hello' }]",
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+
+    const aliasHead = [
+      '---',
+      'x-meta: &metaEntry',
+      '  - meta',
+      '  - name: description',
+      '    content: hello',
+      'head:',
+      '  - *metaEntry',
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+
+    const aliasWholeHead = [
+      '---',
+      "x-base: &baseAttrs { name: 'description', content: 'hello' }",
+      'head:',
+      '  - - meta',
+      '    - <<: *baseAttrs',
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+
+    for (const sample of [multilineDesc, aliasHead, aliasWholeHead]) {
+      const violations = await scan(sample);
+      assert.deepEqual(
+        violations.map((v) => ({ rule: v.rule, sample: v.sample })),
+        [{ rule: 'XSS_DANGEROUS_HTML_TAG', sample: '<meta' }]
+      );
+    }
+  });
+
+  test('rejects unsupported YAML tags explicitly instead of silently skipping', async () => {
+    const content = [
+      '---',
+      'title: !!js/function "function() { return 1; }"',
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+
+    const violations = await scan(content);
+    assert.ok(violations.some((v) => v.rule === 'FRONTMATTER_PARSE_ERROR'));
   });
 
   test('blocks dangerous tags and URIs inside frontmatter.head', async () => {
@@ -337,6 +400,14 @@ describe('check-audit: report evaluation', () => {
     const errRes = evaluateAuditOutput(errJson);
     assert.equal(errRes.status, 'unavailable');
     assert.equal(errRes.summary, null);
+
+    const zeroOnFail = JSON.stringify({
+      advisories: {},
+      metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 } },
+    });
+    const transportFailRes = evaluateAuditOutput(zeroOnFail, 'ERR_PNPM_AUDIT_ENDPOINT', 1);
+    assert.equal(transportFailRes.status, 'unavailable');
+    assert.equal(transportFailRes.summary, null);
   });
 
   test('allows documented dev-only GHSA-587h-7wmj-h5pm while blocking new high or prod moderate', () => {

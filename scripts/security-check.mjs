@@ -362,8 +362,10 @@ export function scanHtmlText(file, htmlText, baseLine, violations, { requireClos
   }
 }
 
-function scanFrontmatterNodeStrings(file, node, violations) {
+function scanFrontmatterNodeStrings(file, node, violations, seen = new WeakSet()) {
   if (!node || typeof node !== 'object') return;
+  if (seen.has(node)) return;
+  seen.add(node);
   const val = node.value;
   if (typeof val === 'string') {
     scanHtmlText(file, val, node.line || 1, violations);
@@ -371,14 +373,14 @@ function scanFrontmatterNodeStrings(file, node, violations) {
   }
   if (Array.isArray(val)) {
     for (const child of val) {
-      scanFrontmatterNodeStrings(file, child, violations);
+      scanFrontmatterNodeStrings(file, child, violations, seen);
     }
     return;
   }
   if (val && typeof val === 'object') {
     const entries = node.entries || Object.entries(val);
     for (const [, child] of entries) {
-      scanFrontmatterNodeStrings(file, child, violations);
+      scanFrontmatterNodeStrings(file, child, violations, seen);
     }
   }
 }
@@ -461,24 +463,27 @@ export function scanFrontmatter(file, contentNoBom, violations) {
   }
 }
 
-function collectNonCodeNonMathText(children) {
-  let out = '';
+function collectNonCodeNonMathSegments(children, state = { current: '', segments: [] }) {
   for (const child of children) {
     if (child.type === 'code_inline' || child.type.startsWith('math')) {
+      if (state.current) {
+        state.segments.push(state.current);
+        state.current = '';
+      }
       continue;
     }
     if (child.type === 'softbreak' || child.type === 'hardbreak') {
-      out += '\n';
+      state.current += '\n';
       continue;
     }
     if (child.type === 'text' || child.type === 'html_inline') {
-      out += child.content || '';
+      state.current += child.content || '';
     }
     if (child.children && child.children.length > 0) {
-      out += collectNonCodeNonMathText(child.children);
+      collectNonCodeNonMathSegments(child.children, state);
     }
   }
-  return out;
+  return state;
 }
 
 function walkTokens(file, tokens, parentLine, violations) {
@@ -504,8 +509,11 @@ function walkTokens(file, tokens, parentLine, violations) {
     }
 
     if (token.type === 'inline' && token.children && token.children.length > 0) {
-      const combined = collectNonCodeNonMathText(token.children);
-      scanHtmlText(file, combined, curLine, violations, { requireClosingGt: true });
+      const segState = collectNonCodeNonMathSegments(token.children);
+      if (segState.current) segState.segments.push(segState.current);
+      for (const seg of segState.segments) {
+        scanHtmlText(file, seg, curLine, violations, { requireClosingGt: true });
+      }
       walkTokens(file, token.children, curLine, violations);
       continue;
     }

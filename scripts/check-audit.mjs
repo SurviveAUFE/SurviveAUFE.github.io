@@ -7,9 +7,10 @@ export const KNOWN_DEV_ONLY_HIGH_ALLOWLIST = new Set([
   'GHSA-587h-7wmj-h5pm',
 ]);
 
-export function evaluateAuditOutput(stdout) {
+export function evaluateAuditOutput(stdout, stderr = '', exitCode = 0) {
   if (!stdout || !stdout.trim()) {
-    return { status: 'unavailable', reason: 'empty audit output', blocking: [], items: [], summary: null };
+    const detail = stderr.trim().split(/\r?\n/).find(Boolean) || 'empty audit output';
+    return { status: 'unavailable', reason: detail, blocking: [], items: [], summary: null };
   }
 
   let report;
@@ -34,6 +35,13 @@ export function evaluateAuditOutput(stdout) {
   if (report?.error || !hasValidMeta || !hasValidAdvisories) {
     const errSummary = report?.error?.summary || report?.error?.message || 'missing audit metadata';
     return { status: 'unavailable', reason: errSummary, blocking: [], items: [], summary: null };
+  }
+
+  const totalCount =
+    meta.critical + meta.high + meta.moderate + meta.low + meta.info;
+  if (exitCode !== 0 && totalCount === 0 && Object.keys(report.advisories).length === 0) {
+    const detail = stderr.trim().split(/\r?\n/).find(Boolean) || `pnpm audit exited ${exitCode} without findings`;
+    return { status: 'unavailable', reason: detail, blocking: [], items: [], summary: null };
   }
 
   const advisories = Object.values(report.advisories);
@@ -75,22 +83,26 @@ function main() {
     'audit',
     '--json',
     '--registry=https://registry.npmjs.org',
-    '--ignore-registry-errors',
   ];
 
   let stdout = '';
+  let stderr = '';
+  let exitCode = 0;
   try {
     stdout = execFileSync(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', args, {
       encoding: 'utf8',
       shell: process.platform === 'win32',
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (err) {
     stdout = err.stdout || '';
+    stderr = err.stderr || '';
+    exitCode = typeof err.status === 'number' ? err.status : 1;
   }
 
-  const result = evaluateAuditOutput(stdout);
+  const result = evaluateAuditOutput(stdout, stderr, exitCode);
   if (result.status === 'unavailable') {
-    console.warn(`⚠️ pnpm audit unavailable (${result.reason}); skipping non-blocking audit gate (--ignore-registry-errors).`);
+    console.warn(`⚠️ pnpm audit unavailable (${result.reason}); skipping non-blocking audit gate.`);
     return;
   }
 
