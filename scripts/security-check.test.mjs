@@ -47,9 +47,9 @@ describe('security-check: legitimate content allowed', () => {
     assert.deepEqual(violations, []);
   });
 
-  test('preserves token boundaries around inline code spans (no invented tag)', async () => {
-    const violations = await scan('First <me`example`ta> then continue.');
-    assert.deepEqual(violations, []);
+  test('preserves token boundaries around inline code spans and emphasis (no invented tag)', async () => {
+    assert.deepEqual(await scan('First <me`example`ta> then continue.'), []);
+    assert.deepEqual(await scan('Use <me**ta**> as a mnemonic.'), []);
   });
 
   test('allows MathJax inline and block formulas including braces', async () => {
@@ -220,6 +220,45 @@ describe('security-check: dangerous HTML tags & frontmatter', () => {
     }
   });
 
+  test('detects head entries spelled with 8-digit Unicode escapes and rejects unknown escapes', async () => {
+    const unicodeEscapedFlow = [
+      '---',
+      'head: [["\\U0000006deta", { name: "description", content: "hello" }]]',
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+
+    const unicodeEscapedBlock = [
+      '---',
+      'head:',
+      '  - - "\\U0000006deta"',
+      '    - name: description',
+      '      content: hello',
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+
+    for (const sample of [unicodeEscapedFlow, unicodeEscapedBlock]) {
+      const violations = await scan(sample);
+      assert.deepEqual(
+        violations.map((v) => ({ rule: v.rule, sample: v.sample })),
+        [{ rule: 'XSS_DANGEROUS_HTML_TAG', sample: '<meta' }]
+      );
+    }
+
+    const unknownEscape = [
+      '---',
+      'title: "bad \\q escape"',
+      '---',
+      '',
+      '正文',
+    ].join('\n');
+    const escViolations = await scan(unknownEscape);
+    assert.ok(escViolations.some((v) => v.rule === 'FRONTMATTER_PARSE_ERROR'));
+  });
+
   test('rejects unsupported YAML tags explicitly instead of silently skipping', async () => {
     const content = [
       '---',
@@ -306,6 +345,7 @@ describe('security-check: Vue SFC template injection', () => {
     '<img :src="evilUrl" />',
     '<div :[attrName]="label">go</div>',
     '<span :[attrName]="label">go</span>',
+    '<span :[attrName]="a*b*c">hi</span>',
     '<div .title="label">go</div>',
     '<span .title="label">go</span>',
     '<div .[attrName]="label">go</div>',
@@ -483,6 +523,50 @@ describe('security-check: privacy, formatting, and secret leaks', () => {
         violations.some((v) => v.rule === 'SECRET_LEAK'),
         `Expected SECRET_LEAK for synthetic sample starting with ${secret.slice(0, 8)}`
       );
+    }
+  });
+
+  test('does not disclose raw credentials in CLI output when YAML parse errors occur', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'survive-cli-redact-'));
+    try {
+      const syntheticSecret = 'ghp_' + 'Z1y2X3w4V5u6T7s8R9q0P1o2N3m4L5k6J7i8';
+      fs.mkdirSync(path.join(tmp, 'docs'), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmp, 'docs', 'bad.md'),
+        [
+          '---',
+          'title: ok',
+          `- ${syntheticSecret}`,
+          '---',
+          '',
+          '正文',
+        ].join('\n'),
+        'utf8'
+      );
+
+      const scriptPath = path.resolve('scripts/security-check.mjs');
+      let stdout = '';
+      let stderr = '';
+      let exitCode = 0;
+      try {
+        stdout = execFileSync(process.execPath, [scriptPath, '--all'], {
+          cwd: tmp,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+      } catch (err) {
+        stdout = err.stdout || '';
+        stderr = err.stderr || '';
+        exitCode = typeof err.status === 'number' ? err.status : 1;
+      }
+
+      const combined = `${stdout}\n${stderr}`;
+      assert.notEqual(exitCode, 0);
+      assert.ok(combined.includes('SECRET_LEAK'));
+      assert.ok(combined.includes('FRONTMATTER_PARSE_ERROR'));
+      assert.equal(combined.includes(syntheticSecret), false, 'CLI output must not leak raw secret');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
 });

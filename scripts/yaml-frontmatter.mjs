@@ -25,32 +25,90 @@ function stripYamlComment(line) {
   return line;
 }
 
-function unescapeDoubleQuoted(raw) {
-  return raw.replace(/\\(["\\/bfnrt0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})/g, (_, esc) => {
-    switch (esc[0]) {
-      case '"': return '"';
-      case '\\': return '\\';
-      case '/': return '/';
-      case 'b': return '\b';
-      case 'f': return '\f';
-      case 'n': return '\n';
-      case 'r': return '\r';
-      case 't': return '\t';
-      case '0': return '\0';
-      case 'x':
-      case 'u':
-        return String.fromCharCode(Number.parseInt(esc.slice(1), 16));
-      default:
-        return esc;
+function unescapeDoubleQuoted(raw, lineNo = 1) {
+  let out = '';
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch !== '\\') {
+      out += ch;
+      continue;
     }
-  });
+    if (i + 1 >= raw.length) {
+      throw new Error(`Unsupported YAML escape sequence at line ${lineNo}`);
+    }
+    const next = raw[i + 1];
+    if (next === '\r' && raw[i + 2] === '\n') {
+      i += 2;
+      while (i + 1 < raw.length && (raw[i + 1] === ' ' || raw[i + 1] === '\t')) i += 1;
+      continue;
+    }
+    if (next === '\n') {
+      i += 1;
+      while (i + 1 < raw.length && (raw[i + 1] === ' ' || raw[i + 1] === '\t')) i += 1;
+      continue;
+    }
+    switch (next) {
+      case '0': out += '\0'; i += 1; break;
+      case 'a': out += '\u0007'; i += 1; break;
+      case 'b': out += '\b'; i += 1; break;
+      case 't':
+      case '\t': out += '\t'; i += 1; break;
+      case 'n': out += '\n'; i += 1; break;
+      case 'v': out += '\v'; i += 1; break;
+      case 'f': out += '\f'; i += 1; break;
+      case 'r': out += '\r'; i += 1; break;
+      case 'e': out += '\u001b'; i += 1; break;
+      case ' ': out += ' '; i += 1; break;
+      case '"': out += '"'; i += 1; break;
+      case '/': out += '/'; i += 1; break;
+      case '\\': out += '\\'; i += 1; break;
+      case 'N': out += '\u0085'; i += 1; break;
+      case '_': out += '\u00a0'; i += 1; break;
+      case 'L': out += '\u2028'; i += 1; break;
+      case 'P': out += '\u2029'; i += 1; break;
+      case 'x': {
+        const hex = raw.slice(i + 2, i + 4);
+        if (!/^[0-9a-fA-F]{2}$/.test(hex)) {
+          throw new Error(`Invalid YAML hex escape at line ${lineNo}`);
+        }
+        out += String.fromCodePoint(Number.parseInt(hex, 16));
+        i += 3;
+        break;
+      }
+      case 'u': {
+        const hex = raw.slice(i + 2, i + 6);
+        if (!/^[0-9a-fA-F]{4}$/.test(hex)) {
+          throw new Error(`Invalid YAML Unicode escape at line ${lineNo}`);
+        }
+        out += String.fromCodePoint(Number.parseInt(hex, 16));
+        i += 5;
+        break;
+      }
+      case 'U': {
+        const hex = raw.slice(i + 2, i + 10);
+        if (!/^[0-9a-fA-F]{8}$/.test(hex)) {
+          throw new Error(`Invalid YAML 8-digit Unicode escape at line ${lineNo}`);
+        }
+        const cp = Number.parseInt(hex, 16);
+        if (cp > 0x10ffff) {
+          throw new Error(`Out-of-range YAML Unicode escape at line ${lineNo}`);
+        }
+        out += String.fromCodePoint(cp);
+        i += 9;
+        break;
+      }
+      default:
+        throw new Error(`Unsupported YAML escape sequence at line ${lineNo}`);
+    }
+  }
+  return out;
 }
 
-function parseScalar(raw) {
+function parseScalar(raw, lineNo = 1) {
   const s = raw.trim();
   if (!s) return '';
   if (s.startsWith('"') && s.endsWith('"') && s.length >= 2) {
-    return unescapeDoubleQuoted(s.slice(1, -1));
+    return unescapeDoubleQuoted(s.slice(1, -1), lineNo);
   }
   if (s.startsWith("'") && s.endsWith("'") && s.length >= 2) {
     return s.slice(1, -1).replace(/''/g, "'");
@@ -84,7 +142,7 @@ function resolveAlias(raw, anchors, lineNo) {
   if (!m) return null;
   const name = m[1];
   if (!anchors.has(name)) {
-    throw new Error(`Unknown YAML alias *${name} at line ${lineNo}`);
+    throw new Error(`Unknown YAML alias at line ${lineNo}`);
   }
   return anchors.get(name);
 }
@@ -214,35 +272,28 @@ function parseFlowValue(src, lineNo, anchors) {
   function parseString() {
     const q = src[pos];
     pos += 1;
-    let out = '';
+    const start = pos;
     while (pos < src.length) {
       const ch = src[pos];
       if (q === '"' && ch === '\\') {
-        const next = src[pos + 1] ?? '';
-        if (next === 'x' && /^[0-9a-fA-F]{2}$/.test(src.slice(pos + 2, pos + 4))) {
-          out += String.fromCharCode(Number.parseInt(src.slice(pos + 2, pos + 4), 16));
-          pos += 4;
-          continue;
+        if (pos + 1 >= src.length) {
+          throw new Error(`Unterminated escape in YAML flow string at line ${lineNo}`);
         }
-        if (next === 'u' && /^[0-9a-fA-F]{4}$/.test(src.slice(pos + 2, pos + 6))) {
-          out += String.fromCharCode(Number.parseInt(src.slice(pos + 2, pos + 6), 16));
-          pos += 6;
-          continue;
-        }
-        out += unescapeDoubleQuoted(`\\${next}`);
         pos += 2;
         continue;
       }
       if (q === "'" && ch === "'" && src[pos + 1] === "'") {
-        out += "'";
         pos += 2;
         continue;
       }
       if (ch === q) {
+        const rawInner = src.slice(start, pos);
         pos += 1;
-        return { value: out, line: lineNo };
+        const value = q === '"'
+          ? unescapeDoubleQuoted(rawInner, lineNo)
+          : rawInner.replace(/''/g, "'");
+        return { value, line: lineNo };
       }
-      out += ch;
       pos += 1;
     }
     throw new Error(`Unterminated string in YAML flow value at line ${lineNo}`);
@@ -317,7 +368,7 @@ function parseFlowValue(src, lineNo, anchors) {
     const raw = src.slice(start, pos).trim();
     const aliased = resolveAlias(raw, anchors, lineNo);
     if (aliased) return aliased;
-    return { value: parseScalar(raw), line: lineNo };
+    return { value: parseScalar(raw, lineNo), line: lineNo };
   }
 
   function parseAny(stopAtColon = false) {
@@ -413,7 +464,7 @@ function collectMultilinePlainOrQuoted(lines, startIdx, initialText, minContInde
     if (!isQuotedComplete(combined)) {
       throw new Error(`Unterminated quoted YAML scalar at line ${lineNo}`);
     }
-    return { value: parseScalar(combined), nextIdx: idx };
+    return { value: parseScalar(combined, lineNo), nextIdx: idx };
   }
 
   const parts = [initialText.trim()];
@@ -430,7 +481,7 @@ function collectMultilinePlainOrQuoted(lines, startIdx, initialText, minContInde
     parts.push(cur.text);
     idx += 1;
   }
-  return { value: parseScalar(parts.join(' ').replace(/\s+/g, ' ').trim()), nextIdx: idx };
+  return { value: parseScalar(parts.join(' ').replace(/\s+/g, ' ').trim(), lineNo), nextIdx: idx };
 }
 
 function isSeqItem(text) {
@@ -680,9 +731,7 @@ export function parseYamlFrontmatter(yamlText, baseLineNo = 2) {
   const { node, nextIdx } = parseBlock(lines, 0, 0, anchors);
   const trailingIdx = skipBlank(lines, nextIdx);
   if (trailingIdx < lines.length) {
-    throw new Error(
-      `Unsupported or unconsumed YAML at line ${lines[trailingIdx].lineNo}: ${lines[trailingIdx].text}`
-    );
+    throw new Error(`Unsupported or unconsumed YAML at line ${lines[trailingIdx].lineNo}`);
   }
   return node;
 }

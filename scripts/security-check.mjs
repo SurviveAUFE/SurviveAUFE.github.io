@@ -300,11 +300,17 @@ function checkAttribute(file, attrName, attrVal, line, violations) {
   }
 }
 
-export function scanHtmlText(file, htmlText, baseLine, violations, { requireClosingGt = false } = {}) {
+export function scanHtmlText(
+  file,
+  htmlText,
+  baseLine,
+  violations,
+  { inlineSegment = false, checkInterpolation = true } = {}
+) {
   if (!htmlText) return;
 
-  const tagRe = requireClosingGt
-    ? /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g
+  const tagRe = inlineSegment
+    ? /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?:(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*(?:"[^"]*|'[^']*)?)(?:>|(?=$))|(?=$))/g
     : /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>]|$)((?:[^>"']|"[^"]*"|'[^']*')*)(?:>|(?=$))/g;
   let tagMatch;
   while ((tagMatch = tagRe.exec(htmlText)) !== null) {
@@ -348,17 +354,19 @@ export function scanHtmlText(file, htmlText, baseLine, violations, { requireClos
     );
   }
 
-  const interpRe = /\{\{[\s\S]*?\}\}/g;
-  let interpMatch;
-  while ((interpMatch = interpRe.exec(htmlText)) !== null) {
-    addViolation(
-      violations,
-      file,
-      lineAtOffset(htmlText, baseLine, interpMatch.index),
-      'VUE_INTERPOLATION',
-      '{{ ... }}',
-      '禁止在 HTML 区块中嵌入 Vue 模板插值 {{ ... }}'
-    );
+  if (checkInterpolation) {
+    const interpRe = /\{\{[\s\S]*?\}\}/g;
+    let interpMatch;
+    while ((interpMatch = interpRe.exec(htmlText)) !== null) {
+      addViolation(
+        violations,
+        file,
+        lineAtOffset(htmlText, baseLine, interpMatch.index),
+        'VUE_INTERPOLATION',
+        '{{ ... }}',
+        '禁止在 HTML 区块中嵌入 Vue 模板插值 {{ ... }}'
+      );
+    }
   }
 }
 
@@ -437,13 +445,15 @@ export function scanFrontmatter(file, contentNoBom, violations) {
   try {
     rootNode = parseYamlFrontmatter(yamlText, 2);
   } catch (err) {
+    const lineMatch = String(err?.message || '').match(/\bline\s+(\d+)\b/i);
+    const errLine = lineMatch ? Number.parseInt(lineMatch[1], 10) : 2;
     addViolation(
       violations,
       file,
-      2,
+      errLine,
       'FRONTMATTER_PARSE_ERROR',
-      'yaml',
-      `Frontmatter YAML 解析失败: ${err.message}`
+      'yaml-syntax',
+      `Frontmatter YAML 解析失败或包含未支持语法 (line ${errLine})`
     );
     return;
   }
@@ -463,27 +473,43 @@ export function scanFrontmatter(file, contentNoBom, violations) {
   }
 }
 
-function collectNonCodeNonMathSegments(children, state = { current: '', segments: [] }) {
-  for (const child of children) {
-    if (child.type === 'code_inline' || child.type.startsWith('math')) {
-      if (state.current) {
-        state.segments.push(state.current);
-        state.current = '';
-      }
-      continue;
-    }
-    if (child.type === 'softbreak' || child.type === 'hardbreak') {
-      state.current += '\n';
-      continue;
-    }
-    if (child.type === 'text' || child.type === 'html_inline') {
-      state.current += child.content || '';
-    }
-    if (child.children && child.children.length > 0) {
-      collectNonCodeNonMathSegments(child.children, state);
+function collectInlineSegments(children, { splitFormatting = false } = {}) {
+  const segments = [];
+  let current = '';
+
+  function flush() {
+    if (current) {
+      segments.push(current);
+      current = '';
     }
   }
-  return state;
+
+  function visit(nodes) {
+    for (const child of nodes) {
+      if (child.type === 'code_inline' || child.type.startsWith('math')) {
+        flush();
+        continue;
+      }
+      if (splitFormatting && (child.type.endsWith('_open') || child.type.endsWith('_close'))) {
+        flush();
+        continue;
+      }
+      if (child.type === 'softbreak' || child.type === 'hardbreak') {
+        current += '\n';
+        continue;
+      }
+      if (child.type === 'text' || child.type === 'html_inline') {
+        current += child.content || '';
+      }
+      if (child.children && child.children.length > 0) {
+        visit(child.children);
+      }
+    }
+  }
+
+  visit(children);
+  flush();
+  return segments;
 }
 
 function walkTokens(file, tokens, parentLine, violations) {
@@ -509,10 +535,23 @@ function walkTokens(file, tokens, parentLine, violations) {
     }
 
     if (token.type === 'inline' && token.children && token.children.length > 0) {
-      const segState = collectNonCodeNonMathSegments(token.children);
-      if (segState.current) segState.segments.push(segState.current);
-      for (const seg of segState.segments) {
-        scanHtmlText(file, seg, curLine, violations, { requireClosingGt: true });
+      const htmlSegments = collectInlineSegments(token.children, { splitFormatting: true });
+      for (const seg of htmlSegments) {
+        scanHtmlText(file, seg, curLine, violations, { inlineSegment: true, checkInterpolation: false });
+      }
+      const interpSegments = collectInlineSegments(token.children, { splitFormatting: false });
+      for (const seg of interpSegments) {
+        const interp = seg.match(/\{\{[\s\S]*?\}\}/);
+        if (interp) {
+          addViolation(
+            violations,
+            file,
+            lineAtOffset(seg, curLine, interp.index),
+            'VUE_INTERPOLATION',
+            '{{ ... }}',
+            '禁止在 Markdown 正文中嵌入 Vue 模板插值 {{ ... }}'
+          );
+        }
       }
       walkTokens(file, token.children, curLine, violations);
       continue;
