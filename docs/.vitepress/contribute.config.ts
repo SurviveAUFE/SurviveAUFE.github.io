@@ -210,6 +210,7 @@ const sections: ContributeSection[] = [
     basePath: '/校友访谈/',
     pages: [
       { title: '校友访谈概览', path: '/校友访谈/' },
+      { title: '期货分析师入行与工作实录', path: '/校友访谈/期货分析师入行与工作实录' },
       { title: '访谈投稿模板', path: '/校友访谈/访谈投稿模板' },
     ],
   },

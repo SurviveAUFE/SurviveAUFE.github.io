@@ -320,6 +320,7 @@ export default defineConfig({
         link: '/校友访谈/',
         collapsed: true,
         items: [
+          { text: '期货分析师入行与工作实录', link: '/校友访谈/期货分析师入行与工作实录' },
           { text: '访谈投稿模板', link: '/校友访谈/访谈投稿模板' },
         ],
       },
