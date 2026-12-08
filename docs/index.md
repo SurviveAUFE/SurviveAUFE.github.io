@@ -6,7 +6,7 @@ hero:
   text: 更适合安财学子的生存指南。
   tagline: 诚信博学 · 知行统一 | Welcome to AUFE. 开源共建。
   image:
-    src: /hero-logo.svg
+    src: /hero-logo.png
     alt: SurviveAUFE
   actions:
     - theme: brand

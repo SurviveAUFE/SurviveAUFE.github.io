@@ -13,7 +13,7 @@ export default defineConfig({
   description: '安徽财经大学生存指南：更适合安财学子的生存指南。',
 
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/SurviveAUFE/favicon.svg' }],
+    ['link', { rel: 'icon', type: 'image/png', href: '/SurviveAUFE/favicon.png' }],
     ['meta', { name: 'theme-color', content: '#0B4F8A' }],
   ],
 
@@ -31,7 +31,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: '/logo.svg',
+    logo: '/logo.png',
 
     nav: [
       { text: '前言', link: '/前言/' },
