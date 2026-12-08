@@ -47,11 +47,11 @@ jobs:
       - name: Dependency supply-chain audit
         run: node scripts/check-audit.mjs
 
-      - name: Check docs navigation & contribute config parity
-        run: node scripts/check-parity.mjs
-
       - name: Build with VitePress (dead links & template check)
         run: pnpm build
+
+      - name: Check docs navigation & contribute config parity
+        run: node scripts/check-parity.mjs
 
       - name: Check built HTML for unparsed Markdown bold delimiters
         run: python3 scripts/check-unparsed-bold.py

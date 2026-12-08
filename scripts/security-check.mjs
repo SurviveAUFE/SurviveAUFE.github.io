@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMarkdownRenderer } from 'vitepress';
+import { parseYamlFrontmatter } from './yaml-frontmatter.mjs';
 
 export const DANGEROUS_HTML_TAGS = new Set([
   'script',
@@ -42,7 +43,8 @@ const NAMED_HTML_ENTITIES = {
   num: '#',
 };
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'cache']);
+const SKIP_DIR_NAMES = new Set(['node_modules', '.git']);
+const SKIP_RELATIVE_PATHS = new Set(['docs/.vitepress/dist', 'docs/.vitepress/cache']);
 
 const RAW_RULES = [
   {
@@ -225,7 +227,7 @@ function checkAttribute(file, attrName, attrVal, line, violations) {
       `${lower}=`,
       '禁止在 HTML 标签中使用内联事件处理器（如 onclick=/onerror=）'
     );
-  } else if (/^v-(?:html|on|bind|[a-z-]+)(?:[:.][a-zA-Z0-9_.:-]+)*$/i.test(attrName)) {
+  } else if (/^v-[a-z-]+(?::(?:\[[^\]]+\]|[a-zA-Z0-9_.:-]+))?(?:\.[a-zA-Z0-9_.:-]+)*$/i.test(attrName)) {
     addViolation(
       violations,
       file,
@@ -234,7 +236,7 @@ function checkAttribute(file, attrName, attrVal, line, violations) {
       attrName,
       `禁止在 Markdown/HTML 中使用 Vue 指令 ${attrName}`
     );
-  } else if (/^@[a-zA-Z][a-zA-Z0-9_.:-]*$/.test(attrName)) {
+  } else if (/^@(?:[a-zA-Z_]|\[)/.test(attrName)) {
     addViolation(
       violations,
       file,
@@ -243,7 +245,7 @@ function checkAttribute(file, attrName, attrVal, line, violations) {
       attrName,
       `禁止在 HTML/组件标签中使用 Vue 事件绑定 ${attrName}`
     );
-  } else if (/^:[a-zA-Z][a-zA-Z0-9_.:-]*$/.test(attrName)) {
+  } else if (/^:(?:[a-zA-Z_]|\[)/.test(attrName)) {
     addViolation(
       violations,
       file,
@@ -251,6 +253,24 @@ function checkAttribute(file, attrName, attrVal, line, violations) {
       'VUE_TEMPLATE_INJECTION',
       attrName,
       `禁止在 HTML/组件标签中使用 Vue 动态绑定 ${attrName}`
+    );
+  } else if (/^\.(?:[a-zA-Z_]|\[)/.test(attrName)) {
+    addViolation(
+      violations,
+      file,
+      line,
+      'VUE_TEMPLATE_INJECTION',
+      attrName,
+      `禁止在 HTML/组件标签中使用 Vue 属性简写绑定 ${attrName}`
+    );
+  } else if (/^#(?:[a-zA-Z_]|\[)/.test(attrName)) {
+    addViolation(
+      violations,
+      file,
+      line,
+      'VUE_TEMPLATE_INJECTION',
+      attrName,
+      `禁止在 HTML/组件标签中使用 Vue 插槽指令 ${attrName}`
     );
   }
 
@@ -280,10 +300,12 @@ function checkAttribute(file, attrName, attrVal, line, violations) {
   }
 }
 
-export function scanHtmlText(file, htmlText, baseLine, violations) {
+export function scanHtmlText(file, htmlText, baseLine, violations, { requireClosingGt = false } = {}) {
   if (!htmlText) return;
 
-  const tagRe = /<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>]|$)((?:[^>"']|"[^"]*"|'[^']*')*)(?:>|(?=$))/g;
+  const tagRe = requireClosingGt
+    ? /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g
+    : /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>]|$)((?:[^>"']|"[^"]*"|'[^']*')*)(?:>|(?=$))/g;
   let tagMatch;
   while ((tagMatch = tagRe.exec(htmlText)) !== null) {
     const isClosing = Boolean(tagMatch[1]);
@@ -301,7 +323,7 @@ export function scanHtmlText(file, htmlText, baseLine, violations) {
     checkTagName(file, tagName, tagLine, violations);
 
     const attrsStart = tagMatch.index + tagMatch[0].indexOf(attrsText);
-    const attrRe = /(?:^|[\s/]+|(?<=["']))([@:]?[a-zA-Z_][a-zA-Z0-9_.:-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g;
+    const attrRe = /(?:^|[\s/]+|(?<=["']))((?:[@:.#](?:\[[^\]]+\]|[a-zA-Z_][a-zA-Z0-9_.:-]*)|v-[a-zA-Z-]+(?::(?:\[[^\]]+\]|[a-zA-Z0-9_.:-]+))?|[a-zA-Z_][a-zA-Z0-9_.:-]*)(?:\.[a-zA-Z0-9_:-]+)*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+)))?/g;
     let attrMatch;
     while ((attrMatch = attrRe.exec(attrsText)) !== null) {
       const attrName = attrMatch[1];
@@ -340,119 +362,54 @@ export function scanHtmlText(file, htmlText, baseLine, violations) {
   }
 }
 
-function unquoteYamlScalar(raw) {
-  const s = raw.trim();
-  if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
-    return s.slice(1, -1);
+function scanFrontmatterNodeStrings(file, node, violations) {
+  if (!node || typeof node !== 'object') return;
+  const val = node.value;
+  if (typeof val === 'string') {
+    scanHtmlText(file, val, node.line || 1, violations);
+    return;
   }
-  return s;
+  if (Array.isArray(val)) {
+    for (const child of val) {
+      scanFrontmatterNodeStrings(file, child, violations);
+    }
+    return;
+  }
+  if (val && typeof val === 'object') {
+    const entries = node.entries || Object.entries(val);
+    for (const [, child] of entries) {
+      scanFrontmatterNodeStrings(file, child, violations);
+    }
+  }
 }
 
-function parseInlineObjectEntries(text) {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return [];
-  const inner = trimmed.slice(1, -1);
-  const out = [];
-  const re = /(['"]?)([@:]?[a-zA-Z_][a-zA-Z0-9_.:-]*)\1\s*:\s*("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^,}]+)/g;
-  let m;
-  while ((m = re.exec(inner)) !== null) {
-    out.push([m[2], unquoteYamlScalar(m[3])]);
-  }
-  return out;
-}
+function scanFrontmatterHeadNode(file, headNode, violations) {
+  if (!headNode || !Array.isArray(headNode.value)) return;
+  for (const entryNode of headNode.value) {
+    if (!entryNode || !Array.isArray(entryNode.value)) {
+      scanFrontmatterNodeStrings(file, entryNode, violations);
+      continue;
+    }
+    const [tagNode, attrsNode, contentNode] = entryNode.value;
+    if (tagNode && typeof tagNode.value === 'string' && /^[a-zA-Z][a-zA-Z0-9:-]*$/.test(tagNode.value)) {
+      checkTagName(file, tagNode.value, tagNode.line || entryNode.line || 1, violations);
+    } else if (tagNode) {
+      scanFrontmatterNodeStrings(file, tagNode, violations);
+    }
 
-function splitTopLevelItems(listText) {
-  const items = [];
-  let cur = '';
-  let quote = null;
-  let depth = 0;
-  for (let i = 0; i < listText.length; i += 1) {
-    const ch = listText[i];
-    if (quote) {
-      cur += ch;
-      if (ch === quote && listText[i - 1] !== '\\') quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      cur += ch;
-      continue;
-    }
-    if (ch === '[' || ch === '{') {
-      depth += 1;
-      cur += ch;
-      continue;
-    }
-    if (ch === ']' || ch === '}') {
-      depth = Math.max(0, depth - 1);
-      cur += ch;
-      continue;
-    }
-    if (ch === ',' && depth === 0) {
-      items.push(cur.trim());
-      cur = '';
-      continue;
-    }
-    cur += ch;
-  }
-  if (cur.trim()) items.push(cur.trim());
-  return items;
-}
-
-function scanFrontmatterHeadLines(file, headLines, violations) {
-  for (let i = 0; i < headLines.length; i += 1) {
-    const { lineNo, text } = headLines[i];
-    const trimmed = text.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-
-    // Inline tuple form: - ['script', { src: '...' }, '...']
-    const inlineTuple = trimmed.match(/^-\s*\[([\s\S]*)\]\s*$/);
-    if (inlineTuple) {
-      const parts = splitTopLevelItems(inlineTuple[1]);
-      if (parts[0]) {
-        const tagName = unquoteYamlScalar(parts[0]);
-        if (/^[a-zA-Z][a-zA-Z0-9:-]*$/.test(tagName)) {
-          checkTagName(file, tagName, lineNo, violations);
-        }
+    if (attrsNode && attrsNode.value && typeof attrsNode.value === 'object' && !Array.isArray(attrsNode.value)) {
+      const entries = attrsNode.entries || Object.entries(attrsNode.value);
+      for (const [attrName, attrValNode] of entries) {
+        const val = attrValNode?.value;
+        const valStr = val === undefined || val === null ? '' : String(val);
+        checkAttribute(file, attrName, valStr, attrValNode?.line || attrsNode.line || entryNode.line || 1, violations);
       }
-      if (parts[1]) {
-        for (const [k, v] of parseInlineObjectEntries(parts[1])) {
-          checkAttribute(file, k, v, lineNo, violations);
-        }
-      }
-      if (parts[2]) {
-        const body = unquoteYamlScalar(parts[2]);
-        scanHtmlText(file, body, lineNo, violations);
-      }
-      continue;
+    } else if (attrsNode) {
+      scanFrontmatterNodeStrings(file, attrsNode, violations);
     }
 
-    // YAML nested list tag item: - - script  OR  - script
-    const nestedTag = trimmed.match(/^-\s+(?:-\s+)?(['"]?)([a-zA-Z][a-zA-Z0-9:-]*)\1\s*$/);
-    if (nestedTag) {
-      checkTagName(file, nestedTag[2], lineNo, violations);
-      continue;
-    }
-
-    // YAML attr mapping inside head: - src: javascript:alert(1) OR onload: alert(1)
-    const kv = trimmed.match(/^(?:-\s+)?(['"]?)([@:]?[a-zA-Z_][a-zA-Z0-9_.:-]*)\1\s*:\s*(.+)$/);
-    if (kv) {
-      const key = kv[2];
-      const rawVal = kv[3].trim();
-      if (rawVal.startsWith('{')) {
-        for (const [k, v] of parseInlineObjectEntries(rawVal)) {
-          checkAttribute(file, k, v, lineNo, violations);
-        }
-      } else {
-        checkAttribute(file, key, unquoteYamlScalar(rawVal), lineNo, violations);
-      }
-      continue;
-    }
-
-    // Plain content string inside head entry
-    const contentScalar = trimmed.match(/^-\s+(.+)$/);
-    if (contentScalar) {
-      scanHtmlText(file, unquoteYamlScalar(contentScalar[1]), lineNo, violations);
+    if (contentNode) {
+      scanFrontmatterNodeStrings(file, contentNode, violations);
     }
   }
 }
@@ -473,48 +430,34 @@ export function scanFrontmatter(file, contentNoBom, violations) {
   const fmMatch = contentNoBom.match(/^---\r?\n([\s\S]*?)\r?\n---(?=\r?\n|$)/);
   if (!fmMatch) return;
 
-  const lines = fmMatch[1].split(/\r?\n/);
-  let inHead = false;
-  let headIndent = -1;
-  const headLines = [];
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const lineNo = i + 2;
-    const rawLine = lines[i];
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-
-    const indent = rawLine.length - rawLine.trimStart().length;
-    if (inHead && indent <= headIndent) {
-      inHead = false;
-    }
-
-    if (!inHead && /^head\s*:/.test(trimmed)) {
-      inHead = true;
-      headIndent = indent;
-      const afterColon = trimmed.slice(trimmed.indexOf(':') + 1).trim();
-      if (afterColon) {
-        headLines.push({ lineNo, text: afterColon });
-      }
-      continue;
-    }
-
-    if (inHead) {
-      headLines.push({ lineNo, text: rawLine });
-      continue;
-    }
-
-    // Regular frontmatter scalar value
-    const kv = rawLine.match(/^\s*(?:-\s*)?[^:\s][^:]*:\s*(.*)$/);
-    const valText = kv ? kv[1] : trimmed.replace(/^-\s*/, '');
-    if (valText) {
-      const unquoted = unquoteYamlScalar(valText);
-      scanHtmlText(file, unquoted, lineNo, violations);
-    }
+  const yamlText = fmMatch[1];
+  let rootNode;
+  try {
+    rootNode = parseYamlFrontmatter(yamlText, 2);
+  } catch (err) {
+    addViolation(
+      violations,
+      file,
+      2,
+      'FRONTMATTER_PARSE_ERROR',
+      'yaml',
+      `Frontmatter YAML 解析失败: ${err.message}`
+    );
+    return;
   }
 
-  if (headLines.length > 0) {
-    scanFrontmatterHeadLines(file, headLines, violations);
+  if (!rootNode || !rootNode.value || typeof rootNode.value !== 'object' || Array.isArray(rootNode.value)) {
+    scanFrontmatterNodeStrings(file, rootNode, violations);
+    return;
+  }
+
+  const entries = rootNode.entries || Object.entries(rootNode.value);
+  for (const [key, valNode] of entries) {
+    if (key === 'head') {
+      scanFrontmatterHeadNode(file, valNode, violations);
+    } else {
+      scanFrontmatterNodeStrings(file, valNode, violations);
+    }
   }
 }
 
@@ -562,17 +505,7 @@ function walkTokens(file, tokens, parentLine, violations) {
 
     if (token.type === 'inline' && token.children && token.children.length > 0) {
       const combined = collectNonCodeNonMathText(token.children);
-      const interp = combined.match(/\{\{[\s\S]*?\}\}/);
-      if (interp) {
-        addViolation(
-          violations,
-          file,
-          lineAtOffset(combined, curLine, interp.index),
-          'VUE_INTERPOLATION',
-          '{{ ... }}',
-          '禁止在 Markdown 正文中嵌入 Vue 模板插值 {{ ... }}'
-        );
-      }
+      scanHtmlText(file, combined, curLine, violations, { requireClosingGt: true });
       walkTokens(file, token.children, curLine, violations);
       continue;
     }
@@ -670,40 +603,55 @@ export async function scanMarkdownContent(file, content, mdRenderer) {
   return violations;
 }
 
-function collectAllMarkdownFiles(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
+export function collectAllMarkdownFiles(rootDir = process.cwd(), currentDir = rootDir, out = []) {
+  for (const entry of fs.readdirSync(currentDir, { withFileTypes: true })) {
+    const fullPath = path.join(currentDir, entry.name);
+    const relPath = path.relative(rootDir, fullPath).replace(/\\/g, '/');
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      collectAllMarkdownFiles(fullPath, out);
+      if (SKIP_DIR_NAMES.has(entry.name) || SKIP_RELATIVE_PATHS.has(relPath)) continue;
+      collectAllMarkdownFiles(rootDir, fullPath, out);
     } else if (entry.isFile() && entry.name.endsWith('.md')) {
-      out.push(path.relative(process.cwd(), fullPath).replace(/\\/g, '/'));
+      out.push(relPath);
     }
   }
-  return out;
+  return out.sort();
 }
 
-function getChangedMarkdownFiles(baseRef) {
-  const refs = [`origin/${baseRef}...HEAD`, `${baseRef}...HEAD`, 'HEAD~1...HEAD'];
-  let raw = null;
-  for (const ref of refs) {
+export function getChangedMarkdownFiles(baseRef, cwd = process.cwd()) {
+  const candidates = [`origin/${baseRef}`, baseRef];
+  let resolvedBase = null;
+
+  for (const candidate of candidates) {
     try {
-      raw = execFileSync(
-        'git',
-        ['-c', 'core.quotepath=false', 'diff', '--name-only', '-z', '--diff-filter=ACMRT', ref],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
-      );
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      resolvedBase = candidate;
       break;
     } catch {
-      // Try next fallback diff range
+      // Try next candidate base ref
     }
   }
-  if (raw === null) {
-    throw new Error('无法获取 git diff 变更文件列表，请检查分支引用或使用 --all 模式');
+
+  if (!resolvedBase) {
+    const allFiles = collectAllMarkdownFiles(cwd);
+    return { files: allFiles, fallbackAll: true, resolvedRef: null };
   }
-  return raw
+
+  const raw = execFileSync(
+    'git',
+    ['-c', 'core.quotepath=false', 'diff', '--name-only', '-z', '--diff-filter=ACMRT', `${resolvedBase}...HEAD`],
+    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+  );
+
+  const files = raw
     .split('\0')
-    .filter((file) => file && file.endsWith('.md') && fs.existsSync(file));
+    .filter((file) => file && file.endsWith('.md') && fs.existsSync(path.join(cwd, file)))
+    .sort();
+
+  return { files, fallbackAll: false, resolvedRef: `${resolvedBase}...HEAD` };
 }
 
 async function main() {
@@ -719,9 +667,18 @@ async function main() {
     }
   }
 
-  const targetFiles = mode === 'changed'
-    ? getChangedMarkdownFiles(baseRef)
-    : collectAllMarkdownFiles(process.cwd()).sort();
+  let targetFiles;
+  if (mode === 'changed') {
+    const changed = getChangedMarkdownFiles(baseRef, process.cwd());
+    if (changed.fallbackAll) {
+      console.warn(
+        `⚠️ 基准引用 "${baseRef}"（及 origin/${baseRef}）不可用，回退为全量扫描 ${changed.files.length} 个 Markdown 文件。`
+      );
+    }
+    targetFiles = changed.files;
+  } else {
+    targetFiles = collectAllMarkdownFiles(process.cwd());
+  }
 
   if (targetFiles.length === 0) {
     console.log('No added or modified Markdown files to scan.');
