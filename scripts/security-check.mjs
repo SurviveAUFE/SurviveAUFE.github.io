@@ -47,6 +47,19 @@ const SKIP_DIR_NAMES = new Set(['node_modules', '.git']);
 const SKIP_RELATIVE_PATHS = new Set(['docs/.vitepress/dist', 'docs/.vitepress/cache']);
 
 const RAW_RULES = [
+  // VitePress expands includes before Markdown tokenization, even inside fences.
+  {
+    name: 'VITEPRESS_FILE_INCLUDE',
+    regex: /<!--\s*@include:\s*.*?\s*-->/g,
+    message: '请将要发布的文件内容直接写入 Markdown，以便进行安全和隐私检查',
+    mask: () => '@include',
+  },
+  {
+    name: 'VITEPRESS_INTERNAL_MARKER',
+    regex: /^__VP_PARAMS_START/g,
+    message: 'Markdown 源文件不能使用 VitePress 内部动态路由标记',
+    mask: () => '__VP_PARAMS_START',
+  },
   {
     name: 'UNMASKED_PHONE_NUMBER',
     regex: /(?<!\d)1[3-9]\d{9}(?!\d)/g,
@@ -425,22 +438,30 @@ function scanFrontmatterHeadNode(file, headNode, violations) {
 }
 
 export function scanFrontmatter(file, contentNoBom, violations) {
-  const scriptEngine = contentNoBom.match(/^---[ \t]*(js|javascript|coffee)\b/i);
-  if (scriptEngine) {
+  if (!contentNoBom.startsWith('---') || contentNoBom.startsWith('----')) return 0;
+
+  const lineEnd = contentNoBom.indexOf('\n');
+  const engine = contentNoBom.slice(3, lineEnd === -1 ? undefined : lineEnd).trim();
+  const close = contentNoBom.indexOf('\n---', 3);
+  const end = close === -1 ? contentNoBom.length : close + 4;
+  if (engine && !['yaml', 'yml', 'json'].includes(engine)) {
     addViolation(
       violations,
       file,
       1,
       'FRONTMATTER_SCRIPT_ENGINE',
-      `---${scriptEngine[1]}`,
-      '禁止在 Frontmatter 中使用脚本执行引擎（js/javascript/coffee）'
+      'frontmatter-engine',
+      'Frontmatter 仅支持 YAML 或 JSON 数据'
     );
+    return end;
   }
 
-  const fmMatch = contentNoBom.match(/^---\r?\n([\s\S]*?)\r?\n---(?=\r?\n|$)/);
-  if (!fmMatch) return;
+  const yamlText = lineEnd === -1 ? '' : contentNoBom.slice(lineEnd + 1, close === -1 ? end : close);
+  scanYamlFrontmatter(file, yamlText, violations);
+  return end;
+}
 
-  const yamlText = fmMatch[1];
+function scanYamlFrontmatter(file, yamlText, violations) {
   let rootNode;
   try {
     rootNode = parseYamlFrontmatter(yamlText, 2);
@@ -536,6 +557,10 @@ function walkTokens(file, tokens, parentLine, violations) {
       curLine = token.map[0] + 1;
     }
     if (token.type === 'fence' || token.type === 'code_block') {
+      if (token.src) {
+        addViolation(violations, file, curLine, 'VITEPRESS_FILE_INCLUDE', '<<<',
+          '请将要发布的代码直接写入 Markdown 代码块，以便进行安全和隐私检查');
+      }
       continue;
     }
     if (token.type.startsWith('math')) {
@@ -655,13 +680,9 @@ export async function scanMarkdownContent(file, content, mdRenderer) {
   }
 
   const contentNoBom = content.replace(/^\uFEFF/, '');
-  scanFrontmatter(file, contentNoBom, violations);
-
-  const bodyForMd = contentNoBom.replace(
-    /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/,
-    (m) => m.replace(/[^\n]/g, '')
-  );
-  const tokens = md.parse(bodyForMd, {});
+  const end = scanFrontmatter(file, contentNoBom, violations);
+  const bodyForMd = contentNoBom.slice(0, end).replace(/[^\n]/g, '') + contentNoBom.slice(end);
+  const tokens = md.parse(bodyForMd, { path: path.resolve(file) });
   walkTokens(file, tokens, 1, violations);
 
   return violations;

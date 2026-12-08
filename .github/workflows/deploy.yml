@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -17,6 +15,9 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -48,6 +49,9 @@ jobs:
       - name: Security & privacy scan on all Markdown files
         run: node scripts/security-check.mjs --all
 
+      - name: Dependency supply-chain audit
+        run: node scripts/check-audit.mjs
+
       - name: Build with VitePress
         run: pnpm build
 
@@ -63,6 +67,9 @@ jobs:
           path: docs/.vitepress/dist
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

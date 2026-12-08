@@ -302,6 +302,24 @@ describe('security-check: dangerous HTML tags & frontmatter', () => {
     const violations = await scan(content);
     assert.ok(violations.some((v) => v.rule === 'FRONTMATTER_SCRIPT_ENGINE'));
   });
+
+  test('checks named YAML, padded delimiters, and frontmatter ending at EOF', async () => {
+    const header = "head: [['meta', {name: description, content: example}]]";
+    for (const input of [`---yaml\n${header}\n---`, `---  \r\n${header}\r\n---  `, `---\n${header}`]) {
+      assert.ok((await scan(input)).some((v) => v.rule === 'XSS_DANGEROUS_HTML_TAG'));
+    }
+    assert.deepEqual(await scan('---yaml\ntitle: Example\n---\nHello'), []);
+  });
+
+  test('rejects build-time file imports and reserved dynamic-page metadata in source', async () => {
+    for (const input of ['```md\n<!-- @include: example.md -->\n```', '<<< ./example.txt']) {
+      assert.ok((await scan(input)).some((v) => v.rule === 'VITEPRESS_FILE_INCLUDE'));
+    }
+    assert.deepEqual(await scan('```md\n<<< ./example.txt\n```'), []);
+    assert.ok((await scan('__VP_PARAMS_START{}__VP_PARAMS_END__\nExample')).some(
+      (v) => v.rule === 'VITEPRESS_INTERNAL_MARKER'
+    ));
+  });
 });
 
 describe('security-check: obfuscated & dangerous URIs', () => {
