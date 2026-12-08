@@ -18,41 +18,67 @@ export type PreviewBlock =
   | { kind: 'hr' }
   | { kind: 'p'; segments: InlineSegment[] }
 
+export type HrefKind = 'external' | 'mailto' | 'internal'
+
+export interface ClassifiedHref {
+  kind: HrefKind
+  href: string
+}
+
 const CONTROL_OR_INVISIBLE_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\uFEFF]/
 const INTERNAL_SPACE_RE = /\s/
+const SCHEME_PREFIX_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/
+const HTTP_SCHEME_RE = /^https?:\/\//i
 const MAILTO_ADDRESS_RE = /^[^/?#\s@]+@[^/?#\s@]+\.[^/?#\s@]+$/
+const DOC_BASE_URL = 'https://surviveaufe.invalid/section/page'
 
-export function isSafeHref(rawHref: string): boolean {
-  if (typeof rawHref !== 'string' || CONTROL_OR_INVISIBLE_RE.test(rawHref)) {
-    return false
+export function classifyHref(rawHref: string): ClassifiedHref | null {
+  if (
+    typeof rawHref !== 'string' ||
+    CONTROL_OR_INVISIBLE_RE.test(rawHref) ||
+    rawHref.includes('\\')
+  ) {
+    return null
   }
   const trimmed = rawHref.trim()
-  if (!trimmed || INTERNAL_SPACE_RE.test(trimmed)) {
-    return false
+  if (!trimmed || INTERNAL_SPACE_RE.test(trimmed) || trimmed.startsWith('//')) {
+    return null
   }
-  if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//') || trimmed.includes('\\')) {
-      return false
-    }
+
+  if (SCHEME_PREFIX_RE.test(trimmed)) {
     try {
-      const resolved = new URL(trimmed, 'https://surviveaufe.invalid')
-      return resolved.origin === 'https://surviveaufe.invalid'
+      const parsed = new URL(trimmed)
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        if (!HTTP_SCHEME_RE.test(trimmed) || !parsed.hostname) {
+          return null
+        }
+        return { kind: 'external', href: trimmed }
+      }
+      if (parsed.protocol === 'mailto:') {
+        if (!MAILTO_ADDRESS_RE.test(parsed.pathname)) {
+          return null
+        }
+        return { kind: 'mailto', href: trimmed }
+      }
+      return null
     } catch {
-      return false
+      return null
     }
   }
+
   try {
-    const parsed = new URL(trimmed)
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return Boolean(parsed.hostname)
+    const resolved = new URL(trimmed, DOC_BASE_URL)
+    if (resolved.origin !== 'https://surviveaufe.invalid') {
+      return null
     }
-    if (parsed.protocol === 'mailto:') {
-      return MAILTO_ADDRESS_RE.test(parsed.pathname)
-    }
-    return false
+    return { kind: 'internal', href: trimmed }
   } catch {
-    return false
+    return null
   }
+}
+
+export function isSafeHref(rawHref: string): boolean {
+  return classifyHref(rawHref) !== null
 }
 
 function pushTextSegment(segments: InlineSegment[], value: string) {
@@ -83,13 +109,13 @@ export function tokenizeInline(line: string): InlineSegment[] {
       segments.push({ kind: 'code', value: token.slice(1, -1) })
     } else if (token.startsWith('[')) {
       const linkMatch = token.match(/^\[([^\]\n]+)\]\(([^\s)\n]+)\)$/)
-      if (linkMatch && isSafeHref(linkMatch[2])) {
-        const href = linkMatch[2].trim()
+      const classified = linkMatch ? classifyHref(linkMatch[2]) : null
+      if (linkMatch && classified) {
         segments.push({
           kind: 'link',
           text: linkMatch[1],
-          href,
-          external: /^https?:\/\//i.test(href),
+          href: classified.href,
+          external: classified.kind === 'external',
         })
       } else {
         pushTextSegment(segments, token)

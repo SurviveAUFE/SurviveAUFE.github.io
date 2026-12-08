@@ -177,7 +177,14 @@ function maskNumber(value: string): string {
 
 const validationIssues = computed<ValidationIssue[]>(() => {
   const issues: ValidationIssue[] = []
-  const combined = [content.value, nickname.value, newTitle.value, verifyTime.value].join('\n')
+  const combined = [
+    content.value,
+    nickname.value,
+    newTitle.value,
+    verifyTime.value,
+    targetMeta.value.path,
+    targetMeta.value.title,
+  ].join('\n')
 
   const phoneMatches = combined.match(PHONE_REGEX)
   if (phoneMatches && phoneMatches.length > 0) {
@@ -352,6 +359,41 @@ async function copyText(text: string): Promise<boolean> {
   return false
 }
 
+const MAILTO_FALLBACK_BODY =
+  '投稿内容较长，系统已为您复制到剪贴板，请直接在此处按 Ctrl+V 粘贴后发送。\n'
+
+function buildBoundedMailto(email: string, subject: string, body: string): string {
+  const encodedBody = encodeURIComponent(body)
+  const full = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodedBody}`
+  if (full.length <= URL_SAFE_LIMIT) {
+    return full
+  }
+
+  const chars = Array.from(subject)
+  let low = 0
+  let high = chars.length
+  let bestSubject = `[SurviveAUFE投稿][${submissionType.value}]`
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const candidate =
+      mid < chars.length ? `${chars.slice(0, mid).join('')}...` : subject
+    const url = `mailto:${email}?subject=${encodeURIComponent(candidate)}&body=${encodedBody}`
+    if (url.length <= URL_SAFE_LIMIT) {
+      bestSubject = candidate
+      low = mid + 1
+    } else {
+      high = mid - 1
+    }
+  }
+
+  const bounded = `mailto:${email}?subject=${encodeURIComponent(bestSubject)}&body=${encodedBody}`
+  if (bounded.length <= URL_SAFE_LIMIT) {
+    return bounded
+  }
+  return `mailto:${email}?subject=${encodeURIComponent(`[SurviveAUFE投稿][${submissionType.value}]`)}`
+}
+
 async function handleSendEmail() {
   if (!canSubmit.value) return
   const body = standardSubmissionText.value
@@ -367,12 +409,11 @@ async function handleSendEmail() {
         ? '投稿内容较长，已自动为您复制！请在打开的邮件正文里按 Ctrl+V 粘贴后发送'
         : `投稿内容较长，请手动复制正文或点击「一键复制标准投稿包」后发送至 ${contributeConfig.email}`,
     }
-    const shortMailto = `mailto:${contributeConfig.email}?subject=${encodeURIComponent(
-      emailSubject.value
-    )}&body=${encodeURIComponent(
-      '投稿内容较长，系统已为您复制到剪贴板，请直接在此处按 Ctrl+V 粘贴后发送。\n'
-    )}`
-    window.location.href = shortMailto
+    window.location.href = buildBoundedMailto(
+      contributeConfig.email,
+      emailSubject.value,
+      MAILTO_FALLBACK_BODY
+    )
     return
   }
 
