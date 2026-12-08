@@ -321,7 +321,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: '基于 MIT 协议开源发布 · 部分通用篇章适配自 SurviveXJTU (AXi)',
+      message: '基于 MIT 协议开源发布 · 欢迎安财师生共同维护',
       copyright: 'Copyright © 2026 SurviveAUFE Contributors',
     },
   },
