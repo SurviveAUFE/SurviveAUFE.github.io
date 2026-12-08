@@ -47,9 +47,11 @@ describe('security-check: legitimate content allowed', () => {
     assert.deepEqual(violations, []);
   });
 
-  test('preserves token boundaries around inline code spans and emphasis (no invented tag)', async () => {
+  test('preserves token boundaries around inline code spans, emphasis, and comparison operators (no invented tag)', async () => {
     assert.deepEqual(await scan('First <me`example`ta> then continue.'), []);
     assert.deepEqual(await scan('Use <me**ta**> as a mnemonic.'), []);
+    assert.deepEqual(await scan('Use <meta**data**> as a mnemonic.'), []);
+    assert.deepEqual(await scan('The valid range is 0<N'), []);
   });
 
   test('allows MathJax inline and block formulas including braces', async () => {
@@ -345,7 +347,9 @@ describe('security-check: Vue SFC template injection', () => {
     '<img :src="evilUrl" />',
     '<div :[attrName]="label">go</div>',
     '<span :[attrName]="label">go</span>',
-    '<span :[attrName]="a*b*c">hi</span>',
+    '<span @[ev]="x">hi</span>',
+    '<div :title="a*b*">hi</div>',
+    '<div><span :[attrName]="a*b*c">hi</span></div>',
     '<div .title="label">go</div>',
     '<span .title="label">go</span>',
     '<div .[attrName]="label">go</div>',

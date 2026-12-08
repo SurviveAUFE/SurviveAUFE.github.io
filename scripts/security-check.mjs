@@ -310,7 +310,7 @@ export function scanHtmlText(
   if (!htmlText) return;
 
   const tagRe = inlineSegment
-    ? /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?:(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*(?:"[^"]*|'[^']*)?)(?:>|(?=$))|(?=$))/g
+    ? /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*)>/g
     : /<(\/?)([a-zA-Z][a-zA-Z0-9:-]*)(?=[\s/>]|$)((?:[^>"']|"[^"]*"|'[^']*')*)(?:>|(?=$))/g;
   let tagMatch;
   while ((tagMatch = tagRe.exec(htmlText)) !== null) {
