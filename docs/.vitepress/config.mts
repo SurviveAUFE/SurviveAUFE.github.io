@@ -36,6 +36,7 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/png', href: '/SurviveAUFE/favicon.png' }],
     ['meta', { name: 'theme-color', content: '#0B4F8A' }],
+    ['meta', { name: 'referrer', content: 'strict-origin-when-cross-origin' }],
   ],
 
   transformHead(context) {

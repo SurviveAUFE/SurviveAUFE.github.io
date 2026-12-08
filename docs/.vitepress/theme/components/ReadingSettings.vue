@@ -90,13 +90,13 @@ function initPrefsOnce() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<ReadingPrefs>
-      if (parsed.fontSize && parsed.fontSize in FONT_SIZE_MAP) {
+      if (parsed.fontSize && Object.prototype.hasOwnProperty.call(FONT_SIZE_MAP, parsed.fontSize)) {
         sharedPrefs.fontSize = parsed.fontSize
       }
       if (parsed.width === 'standard' || parsed.width === 'wide' || parsed.width === 'full') {
         sharedPrefs.width = parsed.width
       }
-      if (parsed.lineHeight && parsed.lineHeight in LINE_HEIGHT_MAP) {
+      if (parsed.lineHeight && Object.prototype.hasOwnProperty.call(LINE_HEIGHT_MAP, parsed.lineHeight)) {
         sharedPrefs.lineHeight = parsed.lineHeight
       }
       if (typeof parsed.focus === 'boolean') {

@@ -14,7 +14,7 @@ defineProps<{
     <a
       v-else-if="seg.kind === 'link'"
       class="wb-pv-link"
-      :href="seg.external ? seg.href : withBase(seg.href)"
+      :href="seg.href.startsWith('/') ? withBase(seg.href) : seg.href"
       :target="seg.external ? '_blank' : undefined"
       :rel="seg.external ? 'noopener noreferrer' : undefined"
     >

@@ -35,7 +35,12 @@ const actionFeedback = ref<{ type: 'info' | 'warn' | 'success'; text: string } |
 const PHONE_REGEX = /(?<!\d)1[3-9]\d{9}(?!\d)/g
 const ID_CARD_REGEX =
   /(?<!\d)[1-9]\d{5}(?:18|19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\d{3}[\dXx](?!\d)/g
-const SCRIPT_REGEX = /<script\b|javascript:|onerror\s*=|onload\s*=/gi
+const UNSAFE_SYNTAX_REGEX =
+  /<\/?(?:script|iframe|svg|object|embed)\b|\b(?:javascript|vbscript|data)\s*:|\bon[a-z]+\s*=|\bv-html\b|\bv-on\s*:|\B@[a-z][a-z0-9_.-]*\s*=|\{\{[\s\S]*?\}\}/gi
+
+function sliceByCodePoints(input: string, maxLength: number): string {
+  return Array.from(input).slice(0, maxLength).join('')
+}
 
 function safeDecode(input: string): string {
   try {
@@ -49,6 +54,7 @@ function normalizePath(raw: string): string {
   let path = safeDecode(raw.trim())
   if (!path) return ''
   path = path.replace(/\.(html|md)$/i, '').replace(/\/index$/, '/')
+  path = path.replace(/^\/+/, '/')
   if (!path.startsWith('/')) {
     path = `/${path}`
   }
@@ -59,7 +65,7 @@ onMounted(() => {
   if (typeof window === 'undefined') return
   const params = new URLSearchParams(window.location.search)
   const rawPage = params.get('page') || ''
-  const rawTitle = (params.get('title') || '').trim()
+  const rawTitle = sliceByCodePoints((params.get('title') || '').trim(), 120)
 
   if (!rawPage) return
 
@@ -72,7 +78,7 @@ onMounted(() => {
     return
   }
 
-  const normalized = normalizePath(rawPage)
+  const normalized = sliceByCodePoints(normalizePath(rawPage), 200)
   const matched = contributeConfig.pages.find(
     (item) =>
       item.path === normalized ||
@@ -175,7 +181,14 @@ function maskNumber(value: string): string {
 
 const validationIssues = computed<ValidationIssue[]>(() => {
   const issues: ValidationIssue[] = []
-  const combined = [content.value, nickname.value, newTitle.value, verifyTime.value].join('\n')
+  const combined = [
+    content.value,
+    nickname.value,
+    newTitle.value,
+    verifyTime.value,
+    targetMeta.value.path,
+    targetMeta.value.title,
+  ].join('\n')
 
   const phoneMatches = combined.match(PHONE_REGEX)
   if (phoneMatches && phoneMatches.length > 0) {
@@ -197,12 +210,12 @@ const validationIssues = computed<ValidationIssue[]>(() => {
     })
   }
 
-  const scriptMatches = combined.match(SCRIPT_REGEX)
-  if (scriptMatches && scriptMatches.length > 0) {
+  const unsafeMatches = combined.match(UNSAFE_SYNTAX_REGEX)
+  if (unsafeMatches && unsafeMatches.length > 0) {
     issues.push({
       code: 'script',
       level: 'error',
-      message: `检测到潜在不安全脚本片段（${scriptMatches[0]}）。请移除后再提交。`,
+      message: `检测到潜在不安全标签、协议或模板语法（${unsafeMatches[0]}）。请移除后再提交。`,
     })
   }
 
@@ -248,7 +261,7 @@ const previewBlocks = computed<PreviewBlock[]>(() => parsePreviewBlocks(content.
 async function insertSnippet(snippet: string) {
   const el = textareaRef.value
   if (!el) {
-    content.value = `${content.value}${snippet}`.slice(0, MAX_CONTENT_LENGTH)
+    content.value = sliceByCodePoints(`${content.value}${snippet}`, MAX_CONTENT_LENGTH)
     return
   }
 
@@ -350,6 +363,41 @@ async function copyText(text: string): Promise<boolean> {
   return false
 }
 
+const MAILTO_FALLBACK_BODY =
+  '投稿内容较长，系统已为您复制到剪贴板，请直接在此处按 Ctrl+V 粘贴后发送。\n'
+
+function buildBoundedMailto(email: string, subject: string, body: string): string {
+  const encodedBody = encodeURIComponent(body)
+  const full = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodedBody}`
+  if (full.length <= URL_SAFE_LIMIT) {
+    return full
+  }
+
+  const chars = Array.from(subject)
+  let low = 0
+  let high = chars.length
+  let bestSubject = `[SurviveAUFE投稿][${submissionType.value}]`
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const candidate =
+      mid < chars.length ? `${chars.slice(0, mid).join('')}...` : subject
+    const url = `mailto:${email}?subject=${encodeURIComponent(candidate)}&body=${encodedBody}`
+    if (url.length <= URL_SAFE_LIMIT) {
+      bestSubject = candidate
+      low = mid + 1
+    } else {
+      high = mid - 1
+    }
+  }
+
+  const bounded = `mailto:${email}?subject=${encodeURIComponent(bestSubject)}&body=${encodedBody}`
+  if (bounded.length <= URL_SAFE_LIMIT) {
+    return bounded
+  }
+  return `mailto:${email}?subject=${encodeURIComponent(`[SurviveAUFE投稿][${submissionType.value}]`)}`
+}
+
 async function handleSendEmail() {
   if (!canSubmit.value) return
   const body = standardSubmissionText.value
@@ -365,12 +413,11 @@ async function handleSendEmail() {
         ? '投稿内容较长，已自动为您复制！请在打开的邮件正文里按 Ctrl+V 粘贴后发送'
         : `投稿内容较长，请手动复制正文或点击「一键复制标准投稿包」后发送至 ${contributeConfig.email}`,
     }
-    const shortMailto = `mailto:${contributeConfig.email}?subject=${encodeURIComponent(
-      emailSubject.value
-    )}&body=${encodeURIComponent(
-      '投稿内容较长，系统已为您复制到剪贴板，请直接在此处按 Ctrl+V 粘贴后发送。\n'
-    )}`
-    window.location.href = shortMailto
+    window.location.href = buildBoundedMailto(
+      contributeConfig.email,
+      emailSubject.value,
+      MAILTO_FALLBACK_BODY
+    )
     return
   }
 

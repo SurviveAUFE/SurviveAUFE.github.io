@@ -30,7 +30,11 @@ function handleToggle() {
     document.documentElement.classList.toggle('dark', nextDark)
   }
   if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('vitepress-theme-appearance', nextDark ? 'dark' : 'light')
+    try {
+      localStorage.setItem('vitepress-theme-appearance', nextDark ? 'dark' : 'light')
+    } catch {
+      /* 忽略无痕模式或存储受限 */
+    }
   }
 }
 </script>
