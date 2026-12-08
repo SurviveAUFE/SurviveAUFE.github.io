@@ -46,7 +46,7 @@ export default defineConfig({
     const ogDescription = context.description || context.siteData.description
     const ogType = context.pageData.relativePath === 'index.md' ? 'website' : 'article'
 
-    return [
+    const headEntries: [string, Record<string, string>][] = [
       ['link', { rel: 'canonical', href: canonicalUrl }],
       ['meta', { property: 'og:type', content: ogType }],
       ['meta', { property: 'og:site_name', content: context.siteData.title }],
@@ -56,6 +56,15 @@ export default defineConfig({
       ['meta', { property: 'og:url', content: canonicalUrl }],
       ['meta', { property: 'og:image', content: `${SITE_ORIGIN}${SITE_BASE}hero-logo.png` }],
     ]
+
+    if (context.pageData.relativePath === 'index.md') {
+      headEntries.push(
+        ['link', { rel: 'preload', as: 'image', href: `${SITE_BASE}hero-logo.webp`, type: 'image/webp', fetchpriority: 'high' }],
+        ['link', { rel: 'preload', as: 'image', href: `${SITE_BASE}logo.webp`, type: 'image/webp' }],
+      )
+    }
+
+    return headEntries
   },
 
   markdown: {
@@ -72,7 +81,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: '/logo.png',
+    logo: '/logo.webp',
 
     nav: [
       { text: '前言', link: '/前言/' },
