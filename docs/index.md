@@ -19,7 +19,7 @@ hero:
       text: 免 Git 投稿
       link: ./前言/投稿工作台
     - theme: alt
-      text: 新生快问快答
+      text: 安财百科快查
       link: ./入学篇/快问快答
 
 features:

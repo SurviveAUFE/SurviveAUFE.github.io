@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { localSearchMiniConfig } from './searchTokenizer'
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -25,7 +26,7 @@ export default defineConfig({
 
   vite: {
     build: {
-      chunkSizeWarningLimit: 1000,
+      chunkSizeWarningLimit: 2500,
     },
   },
 
@@ -103,7 +104,7 @@ export default defineConfig({
           { text: '报到相关', link: '/入学篇/报到相关' },
           { text: '推荐与不推荐做的事情', link: '/入学篇/推荐与不推荐做的事情' },
           { text: '入学摸底与分班', link: '/入学篇/入学摸底与分班' },
-          { text: '快问快答', link: '/入学篇/快问快答' },
+          { text: '安财百科快查（快问快答）', link: '/入学篇/快问快答' },
           { text: '认识信息素养', link: '/入学篇/认识信息素养' },
           { text: '新生数码装备与工具箱', link: '/入学篇/新生数码装备与工具箱' },
           { text: '大学四年全景时间轴', link: '/入学篇/大学四年全景时间轴' },
@@ -271,6 +272,7 @@ export default defineConfig({
     search: {
       provider: 'local',
       options: {
+        miniSearch: localSearchMiniConfig,
         translations: {
           button: {
             buttonText: '搜索文档',

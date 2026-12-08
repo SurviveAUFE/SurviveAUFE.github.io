@@ -1,6 +1,7 @@
 import { h } from 'vue'
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import { localSearchMiniConfig } from '../searchTokenizer'
 import ThemeToggle from './components/ThemeToggle.vue'
 import ReadingSettings from './components/ReadingSettings.vue'
 import DocContributeBar from './components/DocContributeBar.vue'
@@ -21,7 +22,24 @@ export default {
       'doc-after': () => h(GiscusComment),
     })
   },
-  enhanceApp({ app }) {
+  enhanceApp({ app, siteData }) {
     app.component('ContributeWorkbench', ContributeWorkbench)
+    const search = siteData?.value?.themeConfig?.search
+    if (search && search.provider === 'local') {
+      search.options = {
+        ...search.options,
+        miniSearch: {
+          ...search.options?.miniSearch,
+          options: {
+            ...search.options?.miniSearch?.options,
+            ...localSearchMiniConfig.options,
+          },
+          searchOptions: {
+            ...search.options?.miniSearch?.searchOptions,
+            ...localSearchMiniConfig.searchOptions,
+          },
+        },
+      }
+    }
   },
 } satisfies Theme
