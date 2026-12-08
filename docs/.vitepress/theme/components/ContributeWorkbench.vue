@@ -38,6 +38,10 @@ const ID_CARD_REGEX =
 const UNSAFE_SYNTAX_REGEX =
   /<\/?(?:script|iframe|svg|object|embed)\b|\b(?:javascript|vbscript|data)\s*:|\bon[a-z]+\s*=|\bv-html\b|\bv-on\s*:|\B@[a-z][a-z0-9_.-]*\s*=|\{\{[\s\S]*?\}\}/gi
 
+function sliceByCodePoints(input: string, maxLength: number): string {
+  return Array.from(input).slice(0, maxLength).join('')
+}
+
 function safeDecode(input: string): string {
   try {
     return decodeURIComponent(input)
@@ -61,7 +65,7 @@ onMounted(() => {
   if (typeof window === 'undefined') return
   const params = new URLSearchParams(window.location.search)
   const rawPage = params.get('page') || ''
-  const rawTitle = (params.get('title') || '').trim().slice(0, 120)
+  const rawTitle = sliceByCodePoints((params.get('title') || '').trim(), 120)
 
   if (!rawPage) return
 
@@ -74,7 +78,7 @@ onMounted(() => {
     return
   }
 
-  const normalized = normalizePath(rawPage).slice(0, 200)
+  const normalized = sliceByCodePoints(normalizePath(rawPage), 200)
   const matched = contributeConfig.pages.find(
     (item) =>
       item.path === normalized ||
@@ -257,7 +261,7 @@ const previewBlocks = computed<PreviewBlock[]>(() => parsePreviewBlocks(content.
 async function insertSnippet(snippet: string) {
   const el = textareaRef.value
   if (!el) {
-    content.value = `${content.value}${snippet}`.slice(0, MAX_CONTENT_LENGTH)
+    content.value = sliceByCodePoints(`${content.value}${snippet}`, MAX_CONTENT_LENGTH)
     return
   }
 
