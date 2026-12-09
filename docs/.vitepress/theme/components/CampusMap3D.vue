@@ -110,17 +110,6 @@ const previewImageSrc = computed(() => {
   return withBase(cfg.previewWebp)
 })
 
-const previewImageSrcset = computed(() => {
-  if (currentFallbackStage.value !== 0) return undefined
-  const mobileSrc = withBase(currentPreviewImages.value.mobileWebp)
-  const desktopSrc = withBase(currentCampusConfig.value.previewWebp)
-  return `${mobileSrc} 800w, ${desktopSrc} 1600w`
-})
-
-const previewImageSizes = computed(() =>
-  currentFallbackStage.value === 0 ? '(max-width: 640px) 100vw, 960px' : undefined
-)
-
 const filteredBuildings = computed(() =>
   filterCampusBuildings(
     CAMPUS_BUILDINGS,
@@ -963,19 +952,26 @@ onBeforeUnmount(() => {
 
     <div ref="viewportRef" class="aufe-map3d__viewport">
       <template v-if="viewMode === 'static'">
-        <img
-          ref="previewImgRef"
-          :src="previewImageSrc"
-          :srcset="previewImageSrcset"
-          :sizes="previewImageSizes"
-          :alt="`${currentCampusConfig.shortLabel} 3D 鸟瞰预览图`"
-          width="1600"
-          height="1000"
-          decoding="async"
-          fetchpriority="high"
-          class="aufe-map3d__preview-img"
-          @error="handlePreviewError"
-        />
+        <picture>
+          <source
+            v-if="currentFallbackStage === 0"
+            media="(max-width: 640px)"
+            :srcset="`${withBase(currentPreviewImages.mobileWebp)} 800w`"
+            sizes="100vw"
+          >
+          <img
+            ref="previewImgRef"
+            :src="previewImageSrc"
+            :srcset="currentFallbackStage === 0 ? `${previewImageSrc} 1600w` : undefined"
+            :alt="`${currentCampusConfig.shortLabel} 3D 鸟瞰预览图`"
+            width="1600"
+            height="1000"
+            decoding="async"
+            fetchpriority="high"
+            class="aufe-map3d__preview-img"
+            @error="handlePreviewError"
+          />
+        </picture>
         <div class="aufe-map3d__static-overlay">
           <div class="aufe-map3d__static-card">
             <p class="aufe-map3d__static-title">
