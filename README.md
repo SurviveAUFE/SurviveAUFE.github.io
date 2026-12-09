@@ -5,8 +5,8 @@
 
 SurviveAUFE 是一份面向安徽财经大学（Anhui University of Finance and Economics, AUFE）新生与在校生的开源经验指南。本项目部分通用篇章基于 MIT 协议开源项目 [SurviveXJTU](https://github.com/SurviveXJTU/SurviveXJTU.github.io)（AXi）适配改写，在此基础上结合安财校本实际编写经管、金融、会计、跨界与校园生活内容，并收录了关于 AI 协作与科研学习的原创长文（如「[当 AI 成为我的第二套认知系统](./docs/研学篇/当AI成为我的第二套认知系统.md)」「[如何读论文](./docs/研学篇/竞赛与科研/如何读论文.md)」「[你想要成为什么样的人](./docs/人生篇/你想要成为什么样的人.md)」）。
 
-- 在线阅读：[https://b1ue13e.github.io/SurviveAUFE/](https://b1ue13e.github.io/SurviveAUFE/)
-- 代码仓库：[https://github.com/b1ue13e/SurviveAUFE](https://github.com/b1ue13e/SurviveAUFE)
+- 在线阅读：[https://surviveaufe.github.io/](https://surviveaufe.github.io/)
+- 代码仓库：[https://github.com/SurviveAUFE/SurviveAUFE.github.io](https://github.com/SurviveAUFE/SurviveAUFE.github.io)
 
 ## 本地开发与预览
 
@@ -28,10 +28,10 @@ pnpm preview
 
 ## Giscus 评论区状态
 
-站点内置零外部 npm 依赖的 [Giscus](https://giscus.app/zh-CN) 评论组件，并已完成仓库侧配置：
+站点的 [Giscus](https://giscus.app/zh-CN) 评论使用 GitHub Discussions：
 
-- **仓库配置就绪**：目标仓库 `b1ue13e/SurviveAUFE` 已开启 GitHub Discussions，并在 `docs/.vitepress/giscus.config.ts` 中配置真实 `repoId`（`R_kgDOWJvuIA`）、分类 `Announcements`（`categoryId: DIC_kwDOWJvuIM4DM3dO`）及 `enabled: true`。
-- **评论区状态**：Giscus GitHub App 已可在关联 Discussions 上工作，后续若需调整评论分类或权限，只需在仓库的 [github.com/apps/giscus](https://github.com/apps/giscus) 与 GitHub Discussions 设置中确认授权即可。
+- **仓库配置就绪**：目标仓库 `SurviveAUFE/SurviveAUFE.github.io` 已开启 GitHub Discussions，并在 `docs/.vitepress/giscus.config.ts` 中配置真实 `repoId`（`R_kgDOWJvuIA`）、分类 `Announcements`（`categoryId: DIC_kwDOWJvuIM4DM3dO`）及 `enabled: true`。
+- **应用授权**：在 [Giscus GitHub App](https://github.com/apps/giscus) 中将应用授权给组织下的 `SurviveAUFE.github.io` 仓库。维护者可在组织的应用设置中检查授权范围。
 
 ## GitHub Pages 部署
 
@@ -47,7 +47,7 @@ pnpm preview
 
 ### 方式一：免 Git 站内投稿工作台（推荐）
 
-不熟悉 Git 或暂时没有 GitHub 账号的同学，可以直接打开站内「[投稿与纠错工作台](https://b1ue13e.github.io/SurviveAUFE/前言/投稿工作台)」：
+不熟悉 Git 或暂时没有 GitHub 账号的同学，可以直接打开站内「[投稿与纠错工作台](https://surviveaufe.github.io/前言/投稿工作台)」：
 
 - **站内可视化填表**：支持纠错勘误、补充校内信息与新增攻略，提供纯文本安全预览，并在本地拦截脚本片段及未打码手机号、身份证号。
 - **三种免 Git 提交方式**：支持一键生成规范邮件并直发至 `ljylikezmn999@gmail.com`、一键复制标准投稿包，或一键跳转至 GitHub 预填审核单（Issue Form）。

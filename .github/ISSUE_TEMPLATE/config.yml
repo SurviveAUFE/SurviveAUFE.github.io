@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 免 Git 站内投稿与纠错工作台（无需 Git / 可直发邮件）
-    url: https://b1ue13e.github.io/SurviveAUFE/前言/投稿工作台
+    url: https://surviveaufe.github.io/前言/投稿工作台
     about: 适合不熟悉 GitHub 操作的同学：支持实时预览与隐私自查，可一键发邮件或生成预填审核单。
   - name: GitHub Discussions 社区讨论区
-    url: https://github.com/b1ue13e/SurviveAUFE/discussions
+    url: https://github.com/SurviveAUFE/SurviveAUFE.github.io/discussions
     about: 欢迎在讨论区提出疑问、交流备考与校园经验，或与页面下的 Giscus 评论区同步互动。

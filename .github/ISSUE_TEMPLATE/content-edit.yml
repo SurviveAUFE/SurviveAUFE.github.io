@@ -9,7 +9,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢你帮助完善 **SurviveAUFE**！如果你暂时没有 GitHub 账号或更习惯可视化编辑，也可以直接使用站内「[投稿与纠错工作台](https://b1ue13e.github.io/SurviveAUFE/前言/投稿工作台)」提交（支持一键发送邮件至 `ljylikezmn999@gmail.com`）。
+        感谢你帮助完善 **SurviveAUFE**！如果你暂时没有 GitHub 账号或更习惯可视化编辑，也可以直接使用站内「[投稿与纠错工作台](https://surviveaufe.github.io/前言/投稿工作台)」提交（支持一键发送邮件至 `ljylikezmn999@gmail.com`）。
         所有提交将由维护者人工核实后合入仓库。
 
   - type: input

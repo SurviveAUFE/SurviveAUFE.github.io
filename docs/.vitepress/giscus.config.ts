@@ -22,15 +22,15 @@ export interface GiscusConfig {
 }
 
 /**
- * SurviveAUFE Giscus 评论配置（已接入 b1ue13e/SurviveAUFE Discussions）。
+ * SurviveAUFE Giscus 评论配置（已接入 SurviveAUFE/SurviveAUFE.github.io Discussions）。
  *
  * 注：若评论区在页面上提示未安装 Giscus App，请仓库管理员前往
- * https://github.com/apps/giscus 为 b1ue13e/SurviveAUFE 授权安装即可。
+ * https://github.com/apps/giscus 为 SurviveAUFE/SurviveAUFE.github.io 授权安装即可。
  * 仓库已有公开 Discussions（如 #1），保持 strict: '0' 以免孤立既有讨论。
  */
 export const giscusConfig: GiscusConfig = {
   enabled: true,
-  repo: 'b1ue13e/SurviveAUFE',
+  repo: 'SurviveAUFE/SurviveAUFE.github.io',
   repoId: 'R_kgDOWJvuIA',
   category: 'Announcements',
   categoryId: 'DIC_kwDOWJvuIM4DM3dO',

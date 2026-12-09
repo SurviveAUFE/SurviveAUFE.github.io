@@ -120,7 +120,7 @@ function buildWidgetUrl(origin: string, session: string): string {
   params.set('repoId', giscusConfig.repoId)
   params.set('category', giscusConfig.category)
   params.set('categoryId', giscusConfig.categoryId)
-  // b1ue13e/SurviveAUFE 已有公开 Discussions，保持 strict='0' 以避免孤立既有评论
+  // SurviveAUFE/SurviveAUFE.github.io 已有公开 Discussions，保持 strict='0' 以避免孤立既有评论
   params.set('strict', giscusConfig.strict ?? '0')
   params.set('description', getMetaContent('description', true))
   params.set('backLink', getMetaContent('giscus:backlink') || origin)

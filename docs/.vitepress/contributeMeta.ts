@@ -9,7 +9,7 @@ export interface ContributeMeta {
 }
 
 export const contributeMeta: ContributeMeta = {
-  repo: 'b1ue13e/SurviveAUFE',
+  repo: 'SurviveAUFE/SurviveAUFE.github.io',
   email: 'ljylikezmn999@gmail.com',
   externalFormUrl: '',
   issueTemplateEdit: 'content-edit.yml',

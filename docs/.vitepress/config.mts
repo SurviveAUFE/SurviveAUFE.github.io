@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitepress'
 import { localSearchMiniConfig } from './searchTokenizer'
 
-const SITE_ORIGIN = 'https://b1ue13e.github.io'
-const SITE_BASE = '/SurviveAUFE/'
+const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://surviveaufe.github.io'
+const SITE_BASE = process.env.SITE_BASE || '/'
 
 function resolveCanonicalUrl(relativePath: string): string {
   const normalized = relativePath.replace(/\\/g, '/')
@@ -35,7 +35,7 @@ export default defineConfig({
   description: '安徽财经大学生存指南：更适合安财学子的生存指南。',
 
   head: [
-    ['link', { rel: 'icon', type: 'image/png', href: '/SurviveAUFE/favicon.png' }],
+    ['link', { rel: 'icon', type: 'image/png', href: `${SITE_BASE}favicon.png` }],
     ['meta', { name: 'theme-color', content: '#0B4F8A' }],
     ['meta', { name: 'referrer', content: 'strict-origin-when-cross-origin' }],
   ],
@@ -364,7 +364,7 @@ export default defineConfig({
     },
 
     editLink: {
-      pattern: 'https://github.com/b1ue13e/SurviveAUFE/edit/main/docs/:path',
+      pattern: 'https://github.com/SurviveAUFE/SurviveAUFE.github.io/edit/main/docs/:path',
       text: '在 GitHub 上直接编辑此页（适合熟悉 Git）',
     },
 
@@ -389,7 +389,7 @@ export default defineConfig({
     darkModeSwitchTitle: '切换到深色模式',
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/b1ue13e/SurviveAUFE' },
+      { icon: 'github', link: 'https://github.com/SurviveAUFE/SurviveAUFE.github.io' },
     ],
 
     footer: {
