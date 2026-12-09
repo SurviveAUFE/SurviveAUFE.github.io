@@ -13,6 +13,7 @@ import {
 } from './security-check.mjs';
 import {
   CAMPUS_BUILDINGS,
+  NEWCOMER_ROUTES,
   filterCampusBuildings,
   findBuildingIdFromObject,
   normalizeCampusMetadata,
@@ -608,6 +609,21 @@ describe('security-check: privacy, formatting, and secret leaks', () => {
 
 describe('campusMap3d: data contract and pure helpers', () => {
   test('contains all 46 locked east and west campus building IDs without duplicates', () => {
+    const EXPECTED_EAST_IDS = [
+      'east_library', 'east_mingde', 'east_guangxue', 'east_shensi', 'east_boya',
+      'east_bowen', 'east_art', 'east_lab', 'east_training', 'east_office1',
+      'east_office2', 'east_gym', 'east_north_canteen', 'east_south_canteen',
+      'east_north_dorms', 'east_south_dorms', 'east_track_north', 'east_track_south',
+      'east_minghu', 'east_plaza', 'east_gate_south', 'east_gate_west', 'east_gate_east',
+    ].sort();
+    const EXPECTED_WEST_IDS = [
+      'west_tonghui', 'west_auditorium', 'west_library', 'west_siyuan', 'west_zhiyuan',
+      'west_xingzhi', 'west_office1', 'west_office2', 'west_guard', 'west_canteen1',
+      'west_canteen2', 'west_supermarket', 'west_bath', 'west_meiyuan', 'west_jingyuan',
+      'west_faculty_dorms', 'west_faculty_home', 'west_hospital', 'west_gym',
+      'west_track', 'west_courts', 'west_lotus_pond', 'west_gate_east',
+    ].sort();
+
     const eastIds = new Set(
       CAMPUS_BUILDINGS.filter((b) => b.campus === 'east').map((b) => b.id)
     );
@@ -615,12 +631,12 @@ describe('campusMap3d: data contract and pure helpers', () => {
       CAMPUS_BUILDINGS.filter((b) => b.campus === 'west').map((b) => b.id)
     );
     assert.equal(CAMPUS_BUILDINGS.length, 46);
-    assert.equal(eastIds.size, 23);
-    assert.equal(westIds.size, 23);
-    assert.ok(eastIds.has('east_library'));
-    assert.ok(eastIds.has('east_mingde'));
-    assert.ok(westIds.has('west_tonghui'));
-    assert.ok(westIds.has('west_gate_east'));
+    assert.deepEqual([...eastIds].sort(), EXPECTED_EAST_IDS);
+    assert.deepEqual([...westIds].sort(), EXPECTED_WEST_IDS);
+    assert.deepEqual(
+      NEWCOMER_ROUTES.map((r) => r.id),
+      ['east_south', 'east_east', 'east_west', 'west_main', 'west_life']
+    );
   });
 
   test('filterCampusBuildings filters by campus, category, and keyword', () => {

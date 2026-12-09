@@ -386,13 +386,11 @@ function rebuildActiveRoute3D() {
 
   let pts: [number, number, number][] = []
   const metaMatch = activeMetadata.routes.find(
-    (r) =>
-      r.id === def.id ||
-      r.name === def.name ||
-      r.name.includes(def.name.replace('进校线', ''))
+    (r) => r.id === def.id || r.name === def.name
   )
+  const routeColor = metaMatch?.color || def.color || '#f59e0b'
   if (metaMatch && metaMatch.points.length >= 2) {
-    pts = metaMatch.points
+    pts = metaMatch.points.map((p) => [p[0], p[1] + 0.12, p[2]])
   } else {
     const elev = Math.max(1.2, sceneMaxSpan * 0.018)
     for (const bid of def.waypointIds) {
@@ -406,15 +404,16 @@ function rebuildActiveRoute3D() {
   if (pts.length < 2) return
 
   const vectors = pts.map((p) => new threeLib!.Vector3(p[0], p[1], p[2]))
-  routeCurve = new threeLib.CatmullRomCurve3(vectors, false, 'catmullrom', 0.25)
+  routeCurve = new threeLib.CatmullRomCurve3(vectors, false, 'catmullrom', 0.2)
   routeGroup = new threeLib.Group()
 
-  const tubeRadius = Math.max(0.28, sceneMaxSpan * 0.0045)
+  const tubeRadius = Math.max(0.28, sceneMaxSpan * 0.0042)
   const tubeGeo = new threeLib.TubeGeometry(routeCurve, Math.max(48, vectors.length * 14), tubeRadius, 10, false)
+  const parsedColor = new threeLib.Color(routeColor)
   const tubeMat = new threeLib.MeshStandardMaterial({
-    color: 0xf59e0b,
-    emissive: 0xd97706,
-    emissiveIntensity: 0.9,
+    color: parsedColor,
+    emissive: parsedColor,
+    emissiveIntensity: 0.55,
     roughness: 0.3,
     metalness: 0.1,
   })
@@ -485,7 +484,7 @@ function updateProjectedLabels() {
   for (const b of CAMPUS_BUILDINGS) {
     if (b.campus !== activeCampus.value) continue
     const isSelected = b.id === selectedBuildingId.value
-    if (!isSelected && visibleSet.size > 0 && !visibleSet.has(b.id)) continue
+    if (!isSelected && !visibleSet.has(b.id)) continue
     const pose = getBuildingPose(b.id)
     if (!pose) continue
 

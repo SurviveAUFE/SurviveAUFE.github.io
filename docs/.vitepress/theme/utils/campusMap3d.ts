@@ -35,6 +35,7 @@ export interface NewcomerRouteDef {
   campus: CampusId
   name: string
   description: string
+  color: string
   waypointIds: string[]
 }
 
@@ -60,6 +61,7 @@ export interface NormalizedRoute {
   id: string
   name: string
   description?: string
+  color?: string
   points: [number, number, number][]
 }
 
@@ -580,10 +582,11 @@ export const CAMPUS_BUILDINGS: readonly CampusBuilding[] = [
 
 export const NEWCOMER_ROUTES: readonly NewcomerRouteDef[] = [
   {
-    id: 'east_route_south',
+    id: 'east_south',
     campus: 'east',
-    name: '东校南门进校线',
-    description: '南门 -> 礼仪广场、明湖 -> 左手图书馆、右手明德楼 -> 沿诚信大道向东直达北苑食堂与北苑宿舍',
+    name: '南门入校线',
+    description: '经礼仪广场与明湖，沿诚信大道到北苑生活区。',
+    color: '#D86844',
     waypointIds: [
       'east_gate_south',
       'east_plaza',
@@ -595,10 +598,11 @@ export const NEWCOMER_ROUTES: readonly NewcomerRouteDef[] = [
     ],
   },
   {
-    id: 'east_route_east',
+    id: 'east_east',
     campus: 'east',
-    name: '东校东门进校线',
-    description: '东门 -> 直走即见北苑食堂与北苑宿舍群 -> 向南沿道路至南苑食堂与南苑宿舍',
+    name: '东门入校线',
+    description: '由北苑宿舍与食堂沿南段环路前往南苑。',
+    color: '#257D84',
     waypointIds: [
       'east_gate_east',
       'east_north_canteen',
@@ -608,55 +612,53 @@ export const NEWCOMER_ROUTES: readonly NewcomerRouteDef[] = [
     ],
   },
   {
-    id: 'east_route_west',
+    id: 'east_west',
     campus: 'east',
-    name: '东校西门进校线',
-    description: '西门 -> 右手 1 号办公楼 -> 直走通往广学楼与明德楼，左前方即体育馆与图书馆',
+    name: '西门入校线',
+    description: '从办公楼旁进入，经广学楼、明德楼与图书馆，转向体育馆。',
+    color: '#9062A2',
     waypointIds: [
       'east_gate_west',
       'east_office1',
-      'east_gym',
       'east_guangxue',
-      'east_library',
       'east_mingde',
+      'east_library',
+      'east_gym',
     ],
   },
   {
-    id: 'west_route_south',
+    id: 'west_main',
     campus: 'west',
-    name: '西校东门南侧生活教学线',
-    description: '宏业路东门 -> 博学大道 -> 通慧楼、学术报告厅 -> 第二食堂、致远楼、超市与荆园宿舍',
+    name: '东门入校主线',
+    description: '沿博学大道经过教学行政区，到教工之家、医院和运动区。',
+    color: '#D86844',
     waypointIds: [
       'west_gate_east',
       'west_tonghui',
-      'west_auditorium',
-      'west_canteen2',
-      'west_zhiyuan',
-      'west_supermarket',
-      'west_jingyuan',
-    ],
-  },
-  {
-    id: 'west_route_north',
-    campus: 'west',
-    name: '西校东门北侧行政运动线',
-    description: '东门 -> 保卫处、1/2 号行政楼、思源楼 -> 梅园、荷塘、图书馆、行知楼、一食堂、浴池 -> 医院与运动场',
-    waypointIds: [
-      'west_gate_east',
       'west_guard',
       'west_office1',
       'west_office2',
       'west_siyuan',
-      'west_meiyuan',
-      'west_lotus_pond',
-      'west_library',
-      'west_xingzhi',
-      'west_canteen1',
-      'west_bath',
       'west_faculty_home',
       'west_hospital',
       'west_track',
       'west_gym',
+    ],
+  },
+  {
+    id: 'west_life',
+    campus: 'west',
+    name: '东西校生活圈线',
+    description: '从荆园和超市旁经过致远楼与二食堂，穿过中轴到梅园、荷塘与一食堂。',
+    color: '#257D84',
+    waypointIds: [
+      'west_jingyuan',
+      'west_supermarket',
+      'west_zhiyuan',
+      'west_canteen2',
+      'west_meiyuan',
+      'west_lotus_pond',
+      'west_canteen1',
     ],
   },
 ]
@@ -894,6 +896,7 @@ export function normalizeCampusMetadata(
           name: String(obj.name ?? obj.id ?? '认路线'),
           description:
             typeof obj.description === 'string' ? obj.description : undefined,
+          color: typeof obj.color === 'string' ? obj.color : undefined,
           points,
         })
       }
