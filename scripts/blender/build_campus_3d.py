@@ -138,6 +138,7 @@ def assemble(key):
     grove(occupied,segments,13 if east else 31)
     bpy.ops.export_scene.gltf(filepath=str(MODELS/(key+"_campus.glb")),export_format="GLB",
                               export_yup=True,export_draco_mesh_compression_enable=False,
+                              export_meshopt_compression_enable=True,
                               export_texcoords=False,export_animations=False,export_normals=False)
     return metadata(key,names,centers)
 

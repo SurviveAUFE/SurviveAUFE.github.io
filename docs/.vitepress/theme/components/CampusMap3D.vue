@@ -607,13 +607,18 @@ async function initAndLoad3DScene() {
   loadErrorMsg.value = null
 
   try {
-    const [threeMod, controlsMod, gltfMod] = await Promise.all([
+    const [threeMod, controlsMod, gltfMod, meshoptMod] = await Promise.all([
       import('three'),
       import('three/examples/jsm/controls/OrbitControls.js'),
       import('three/examples/jsm/loaders/GLTFLoader.js'),
+      import('three/examples/jsm/libs/meshopt_decoder.module.js'),
     ])
     if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d') return
     threeLib = threeMod
+    if (meshoptMod?.MeshoptDecoder?.ready) {
+      await meshoptMod.MeshoptDecoder.ready
+    }
+    if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d') return
 
     disposeSceneResources()
     canvasKey.value += 1
@@ -687,6 +692,9 @@ async function initAndLoad3DScene() {
     activeMetadata = normalizeCampusMetadata(rawMetadataCache, activeCampus.value)
 
     const loader = new gltfMod.GLTFLoader()
+    if (meshoptMod?.MeshoptDecoder) {
+      loader.setMeshoptDecoder(meshoptMod.MeshoptDecoder)
+    }
     const gltf = await loader.loadAsync(withBase(currentCampusConfig.value.modelPath))
     if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d' || !scene) {
       disposeObjectTree(gltf.scene)
