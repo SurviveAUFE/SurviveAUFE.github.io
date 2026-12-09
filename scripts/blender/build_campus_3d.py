@@ -18,8 +18,8 @@ from plan import EAST, WEST, E_ROADS, W_ROADS, E_ROUTES, W_ROUTES
 
 PUBLIC=HERE.parents[1]/"docs/public"
 MODELS=PUBLIC/"models"
-ASSETS=Path.home()/"Documents/SurviveAUFE-blender-assets"
-QA=Path.home()/".gemini/antigravity/brain/92301772-80f7-4071-8f27-044aefe78077/scratch/swarm-codex-3dmap-20261209/blender_qa"
+ASSETS=HERE.parents[1].with_name("SurviveAUFE-blender-assets")
+QA=ASSETS/"renders"
 for path in (MODELS,ASSETS,QA): path.mkdir(parents=True,exist_ok=True)
 
 
@@ -146,11 +146,13 @@ def studio(key,meta):
     scene=bpy.context.scene
     scene.render.engine="CYCLES"
     prefs=bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type="OPTIX"
     prefs.refresh_devices()
-    for dev in prefs.devices: dev.use=dev.type=="OPTIX" and "5060" in dev.name
-    assert any(d.use for d in prefs.devices)
-    scene.cycles.device="GPU"
+    if any(dev.type=="OPTIX" for dev in prefs.devices):
+        prefs.compute_device_type="OPTIX"
+        for dev in prefs.devices: dev.use=dev.type=="OPTIX"
+        scene.cycles.device="GPU"
+    else:
+        scene.cycles.device="CPU"
     scene.cycles.samples=20
     scene.cycles.use_denoising=True
     scene.world=bpy.data.worlds.new("Daylight")

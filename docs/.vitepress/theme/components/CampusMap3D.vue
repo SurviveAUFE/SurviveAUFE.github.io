@@ -279,10 +279,8 @@ function disposeSceneResources() {
 
   if (renderer) {
     renderer.dispose()
-    try {
+    if (!renderer.getContext().isContextLost()) {
       renderer.forceContextLoss()
-    } catch {
-      /* ignore if context already lost */
     }
     renderer = null
   }
@@ -339,12 +337,14 @@ function startCameraTween(
 
 function applyCameraPreset(preset: 'overview' | 'topdown') {
   activePreset.value = preset
+  const pose = activeMetadata.cameras[preset]
+  if (pose && camera) {
+    camera.fov = pose.fov
+    camera.updateProjectionMatrix()
+    startCameraTween(pose.position, pose.target)
+    return
+  }
   if (preset === 'overview') {
-    const cam = activeMetadata.cameras.overview
-    if (cam) {
-      startCameraTween(cam.position, cam.target)
-      return
-    }
     const [cx, cy, cz] = sceneBoundsCenter
     startCameraTween(
       [cx + sceneMaxSpan * 0.62, cy + sceneMaxSpan * 0.48, cz + sceneMaxSpan * 0.68],
@@ -353,11 +353,6 @@ function applyCameraPreset(preset: 'overview' | 'topdown') {
     return
   }
 
-  const top = activeMetadata.cameras.topdown
-  if (top) {
-    startCameraTween(top.position, top.target)
-    return
-  }
   const [cx, cy, cz] = sceneBoundsCenter
   startCameraTween(
     [cx, cy + sceneMaxSpan * 1.08, cz + 0.01],
@@ -484,7 +479,7 @@ function updateProjectedLabels() {
   for (const b of CAMPUS_BUILDINGS) {
     if (b.campus !== activeCampus.value) continue
     const isSelected = b.id === selectedBuildingId.value
-    if (!isSelected && !visibleSet.has(b.id)) continue
+    if (!visibleSet.has(b.id)) continue
     const pose = getBuildingPose(b.id)
     if (!pose) continue
 
@@ -542,6 +537,7 @@ function startRenderLoop() {
 
 function handleContextLost(event: Event) {
   event.preventDefault()
+  loadGeneration += 1
   loadErrorMsg.value = '浏览器 WebGL 上下文已暂停，已自动切换回静态 3D 鸟瞰预览图。'
   viewMode.value = 'static'
   isLoading3D.value = false
@@ -657,7 +653,6 @@ async function initAndLoad3DScene() {
     controls = new controlsMod.OrbitControls(camera, canvas)
     controls.enableDamping = true
     controls.dampingFactor = 0.075
-    controls.minPolarAngle = 0.14
     controls.maxPolarAngle = Math.PI * 0.47
     controls.minDistance = 12
     controls.maxDistance = 460
@@ -710,7 +705,10 @@ async function initAndLoad3DScene() {
     controls.minDistance = Math.max(10, sceneMaxSpan * 0.08)
 
     const initCam = activeMetadata.cameras.overview
+    activePreset.value = 'overview'
     if (initCam) {
+      camera.fov = initCam.fov
+      camera.updateProjectionMatrix()
       camera.position.set(...initCam.position)
       controls.target.set(...initCam.target)
     } else {

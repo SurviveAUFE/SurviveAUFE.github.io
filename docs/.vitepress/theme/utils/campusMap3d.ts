@@ -55,6 +55,7 @@ export interface NormalizedBuildingPose {
 export interface NormalizedCameraPose {
   position: [number, number, number]
   target: [number, number, number]
+  fov: number
 }
 
 export interface NormalizedRoute {
@@ -703,7 +704,7 @@ export function findBuildingIdFromObject(
     const name = typeof current.name === 'string' ? current.name : ''
     if (name.startsWith(BLDG_PREFIX)) {
       const candidate = name.slice(BLDG_PREFIX.length).trim()
-      if (candidate) {
+      if (BUILDING_BY_ID.has(candidate)) {
         return candidate
       }
     }
@@ -812,7 +813,8 @@ function normalizeCameraPose(val: unknown): NormalizedCameraPose | undefined {
   const position = toVec3Tuple(obj.position ?? obj.pos)
   const target = toVec3Tuple(obj.target)
   if (!position || !target) return undefined
-  return { position, target }
+  const fov = obj.fov
+  return { position, target, fov: typeof fov === 'number' && fov > 0 && fov < 180 ? fov : 42 }
 }
 
 export function normalizeCampusMetadata(

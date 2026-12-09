@@ -656,6 +656,7 @@ describe('campusMap3d: data contract and pure helpers', () => {
     const bldg = { name: 'BLDG__east_art', parent: root };
     const child = { name: 'mesh_0', parent: bldg };
     assert.equal(findBuildingIdFromObject(child), 'east_art');
+    assert.equal(findBuildingIdFromObject({ name: 'BLDG__east_art_1', parent: bldg }), 'east_art');
     assert.equal(findBuildingIdFromObject(root), null);
 
     const cyclicA = { name: 'a', parent: null };
