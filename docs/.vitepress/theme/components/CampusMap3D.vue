@@ -1,8 +1,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
-import type * as THREE from 'three'
-import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type {
+  Box3,
+  CatmullRomCurve3,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  Material,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  OrbitControls,
+  PerspectiveCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from '../utils/campusMap3dThree'
 import {
   BUILDING_CATEGORIES,
   CAMPUS_BUILDINGS,
@@ -24,16 +39,16 @@ import {
 } from '../utils/campusMap3d'
 
 interface HighlightRecord {
-  mesh: THREE.Mesh
-  originalMaterial: THREE.Material | THREE.Material[]
-  clonedMaterials: THREE.Material[]
+  mesh: Mesh
+  originalMaterial: Material | Material[]
+  clonedMaterials: Material[]
 }
 
 interface CameraTween {
-  startPos: THREE.Vector3
-  endPos: THREE.Vector3
-  startTarget: THREE.Vector3
-  endTarget: THREE.Vector3
+  startPos: Vector3
+  endPos: Vector3
+  startTarget: Vector3
+  endTarget: Vector3
   startTime: number
   durationMs: number
 }
@@ -44,14 +59,28 @@ interface ProjectedLabel extends ScreenLabelCandidate {
 
 const { isDark } = useData()
 
+const CAMPUS_PREVIEW_IMAGES: Record<
+  CampusId,
+  { mobileWebp: string; fallbackWebp: string }
+> = {
+  east: {
+    mobileWebp: '/images/east_campus_3d_mobile.webp',
+    fallbackWebp: '/images/east_campus_map.webp',
+  },
+  west: {
+    mobileWebp: '/images/west_campus_3d_mobile.webp',
+    fallbackWebp: '/images/west_campus_map_illustrated.webp',
+  },
+}
+
 const activeCampus = ref<CampusId>('east')
 const activeCategory = ref<CategoryFilter>('全部')
 const searchKeyword = ref('')
 const selectedBuildingId = ref<string | null>(null)
 const viewMode = ref<'static' | '3d'>('static')
-const previewFallbackUsed = ref<Record<CampusId, boolean>>({
-  east: false,
-  west: false,
+const previewFallbackStage = ref<Record<CampusId, 0 | 1 | 2>>({
+  east: 0,
+  west: 0,
 })
 
 const showLabels = ref(true)
@@ -67,14 +96,30 @@ const canvasRef = ref<HTMLCanvasElement | null>(null)
 const previewImgRef = ref<HTMLImageElement | null>(null)
 
 const currentCampusConfig = computed(() => CAMPUS_CONFIGS[activeCampus.value])
+const currentPreviewImages = computed(() => CAMPUS_PREVIEW_IMAGES[activeCampus.value])
+const currentFallbackStage = computed(() => previewFallbackStage.value[activeCampus.value])
 
 const previewImageSrc = computed(() => {
   const cfg = currentCampusConfig.value
-  const raw = previewFallbackUsed.value[activeCampus.value]
-    ? cfg.fallbackImage
-    : cfg.previewWebp
-  return withBase(raw)
+  if (currentFallbackStage.value === 1) {
+    return withBase(currentPreviewImages.value.fallbackWebp)
+  }
+  if (currentFallbackStage.value >= 2) {
+    return withBase(cfg.fallbackImage)
+  }
+  return withBase(cfg.previewWebp)
 })
+
+const previewImageSrcset = computed(() => {
+  if (currentFallbackStage.value !== 0) return undefined
+  const mobileSrc = withBase(currentPreviewImages.value.mobileWebp)
+  const desktopSrc = withBase(currentCampusConfig.value.previewWebp)
+  return `${mobileSrc} 800w, ${desktopSrc} 1600w`
+})
+
+const previewImageSizes = computed(() =>
+  currentFallbackStage.value === 0 ? '(max-width: 640px) 100vw, 960px' : undefined
+)
 
 const filteredBuildings = computed(() =>
   filterCampusBuildings(
@@ -100,19 +145,21 @@ const activeRouteInfo = computed(() => {
   return campusRoutes.value.find((r) => r.id === activeRouteId.value) ?? null
 })
 
+type CampusThreeRuntime = typeof import('../utils/campusMap3dThree')
+
 // Three.js runtime references (allocated strictly after entering 3D mode)
-let threeLib: typeof import('three') | null = null
-let renderer: THREE.WebGLRenderer | null = null
-let scene: THREE.Scene | null = null
-let camera: THREE.PerspectiveCamera | null = null
+let threeLib: CampusThreeRuntime | null = null
+let renderer: WebGLRenderer | null = null
+let scene: Scene | null = null
+let camera: PerspectiveCamera | null = null
 let controls: OrbitControls | null = null
-let gltfRoot: THREE.Object3D | null = null
-let routeGroup: THREE.Group | null = null
-let routeCurve: THREE.CatmullRomCurve3 | null = null
-let routeRunnerMesh: THREE.Mesh | null = null
-let hemiLight: THREE.HemisphereLight | null = null
-let dirLight: THREE.DirectionalLight | null = null
-let fillLight: THREE.DirectionalLight | null = null
+let gltfRoot: Object3D | null = null
+let routeGroup: Group | null = null
+let routeCurve: CatmullRomCurve3 | null = null
+let routeRunnerMesh: Mesh | null = null
+let hemiLight: HemisphereLight | null = null
+let dirLight: DirectionalLight | null = null
+let fillLight: DirectionalLight | null = null
 let resizeObserver: ResizeObserver | null = null
 let rafId = 0
 let loadGeneration = 0
@@ -128,22 +175,23 @@ let activeMetadata: NormalizedCampusMetadata = {
   buildings: {},
   routes: [],
 }
-const buildingMeshesMap = new Map<string, THREE.Mesh[]>()
+const buildingMeshesMap = new Map<string, Mesh[]>()
 const buildingFallbackPoses = new Map<string, NormalizedBuildingPose>()
 let highlightedRecords: HighlightRecord[] = []
 let sceneBoundsCenter: [number, number, number] = [0, 0, 0]
 let sceneMaxSpan = 120
 
 function handlePreviewError() {
-  if (!previewFallbackUsed.value[activeCampus.value]) {
-    previewFallbackUsed.value = {
-      ...previewFallbackUsed.value,
-      [activeCampus.value]: true,
+  const stage = previewFallbackStage.value[activeCampus.value]
+  if (stage < 2) {
+    previewFallbackStage.value = {
+      ...previewFallbackStage.value,
+      [activeCampus.value]: (stage + 1) as 0 | 1 | 2,
     }
   }
 }
 
-function disposeMaterialAndTextures(mat: THREE.Material) {
+function disposeMaterialAndTextures(mat: Material) {
   const rec = mat as unknown as Record<string, unknown>
   const textureKeys = [
     'map',
@@ -168,10 +216,10 @@ function disposeMaterialAndTextures(mat: THREE.Material) {
   mat.dispose()
 }
 
-function disposeObjectTree(root: THREE.Object3D | null) {
+function disposeObjectTree(root: Object3D | null) {
   if (!root) return
   root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh
+    const mesh = obj as Mesh
     if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
       mesh.geometry.dispose()
     }
@@ -205,14 +253,14 @@ function applyBuildingHighlight(buildingId: string | null) {
 
   for (const mesh of meshes) {
     const originalMaterial = mesh.material
-    const clonedMaterials: THREE.Material[] = []
+    const clonedMaterials: Material[] = []
     if (Array.isArray(originalMaterial)) {
       const nextMats = originalMaterial.map((m) => {
         const cloned = m.clone()
         if ('emissive' in cloned && cloned.emissive) {
-          ;(cloned.emissive as THREE.Color).setHex(0xd4882a)
+          ;(cloned.emissive as Color).setHex(0xd4882a)
           if ('emissiveIntensity' in cloned) {
-            ;(cloned as THREE.MeshStandardMaterial).emissiveIntensity = 0.52
+            ;(cloned as MeshStandardMaterial).emissiveIntensity = 0.52
           }
         }
         clonedMaterials.push(cloned)
@@ -222,9 +270,9 @@ function applyBuildingHighlight(buildingId: string | null) {
     } else if (originalMaterial) {
       const cloned = originalMaterial.clone()
       if ('emissive' in cloned && cloned.emissive) {
-        ;(cloned.emissive as THREE.Color).setHex(0xd4882a)
+        ;(cloned.emissive as Color).setHex(0xd4882a)
         if ('emissiveIntensity' in cloned) {
-          ;(cloned as THREE.MeshStandardMaterial).emissiveIntensity = 0.52
+          ;(cloned as MeshStandardMaterial).emissiveIntensity = 0.52
         }
       }
       clonedMaterials.push(cloned)
@@ -544,7 +592,7 @@ function handleContextLost(event: Event) {
   disposeSceneResources()
 }
 
-function indexLoadedGltf(root: THREE.Object3D) {
+function indexLoadedGltf(root: Object3D) {
   if (!threeLib) return
   buildingMeshesMap.clear()
   buildingFallbackPoses.clear()
@@ -559,11 +607,11 @@ function indexLoadedGltf(root: THREE.Object3D) {
     sceneMaxSpan = Math.max(overallSize.x, overallSize.y, overallSize.z, 20)
   }
 
-  const buildingBoxes = new Map<string, THREE.Box3>()
+  const buildingBoxes = new Map<string, Box3>()
   root.updateMatrixWorld(true)
 
   root.traverse((obj) => {
-    const mesh = obj as THREE.Mesh
+    const mesh = obj as Mesh
     if (!mesh.isMesh) return
     const id = findBuildingIdFromObject(mesh)
     if (!id) return
@@ -607,16 +655,11 @@ async function initAndLoad3DScene() {
   loadErrorMsg.value = null
 
   try {
-    const [threeMod, controlsMod, gltfMod, meshoptMod] = await Promise.all([
-      import('three'),
-      import('three/examples/jsm/controls/OrbitControls.js'),
-      import('three/examples/jsm/loaders/GLTFLoader.js'),
-      import('three/examples/jsm/libs/meshopt_decoder.module.js'),
-    ])
+    const threeMod = await import('../utils/campusMap3dThree')
     if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d') return
     threeLib = threeMod
-    if (meshoptMod?.MeshoptDecoder?.ready) {
-      await meshoptMod.MeshoptDecoder.ready
+    if (threeMod.MeshoptDecoder?.ready) {
+      await threeMod.MeshoptDecoder.ready
     }
     if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d') return
 
@@ -655,7 +698,7 @@ async function initAndLoad3DScene() {
     scene.add(hemiLight, dirLight, fillLight)
     applyThemeLighting()
 
-    controls = new controlsMod.OrbitControls(camera, canvas)
+    controls = new threeMod.OrbitControls(camera, canvas)
     controls.enableDamping = true
     controls.dampingFactor = 0.075
     controls.maxPolarAngle = Math.PI * 0.47
@@ -691,9 +734,9 @@ async function initAndLoad3DScene() {
     if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d') return
     activeMetadata = normalizeCampusMetadata(rawMetadataCache, activeCampus.value)
 
-    const loader = new gltfMod.GLTFLoader()
-    if (meshoptMod?.MeshoptDecoder) {
-      loader.setMeshoptDecoder(meshoptMod.MeshoptDecoder)
+    const loader = new threeMod.GLTFLoader()
+    if (threeMod.MeshoptDecoder) {
+      loader.setMeshoptDecoder(threeMod.MeshoptDecoder)
     }
     const gltf = await loader.loadAsync(withBase(currentCampusConfig.value.modelPath))
     if (isDisposed || gen !== loadGeneration || viewMode.value !== '3d' || !scene) {
@@ -923,7 +966,13 @@ onBeforeUnmount(() => {
         <img
           ref="previewImgRef"
           :src="previewImageSrc"
+          :srcset="previewImageSrcset"
+          :sizes="previewImageSizes"
           :alt="`${currentCampusConfig.shortLabel} 3D 鸟瞰预览图`"
+          width="1600"
+          height="1000"
+          decoding="async"
+          fetchpriority="high"
           class="aufe-map3d__preview-img"
           @error="handlePreviewError"
         />

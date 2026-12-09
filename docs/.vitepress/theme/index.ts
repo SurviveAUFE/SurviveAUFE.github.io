@@ -1,14 +1,19 @@
-import { h } from 'vue'
+import { defineAsyncComponent, h } from 'vue'
 import type { Theme } from 'vitepress'
-import DefaultTheme from 'vitepress/theme'
+import DefaultTheme from 'vitepress/theme-without-fonts'
 import { localSearchMiniConfig } from '../searchTokenizer'
 import ThemeToggle from './components/ThemeToggle.vue'
 import ReadingSettings from './components/ReadingSettings.vue'
 import DocContributeBar from './components/DocContributeBar.vue'
-import ContributeWorkbench from './components/ContributeWorkbench.vue'
-import CampusMap3D from './components/CampusMap3D.vue'
 import GiscusComment from './components/GiscusComment.vue'
 import './style.css'
+
+const ContributeWorkbench = defineAsyncComponent(
+  () => import('./components/ContributeWorkbench.vue')
+)
+const CampusMap3D = defineAsyncComponent(
+  () => import('./components/CampusMap3D.vue')
+)
 
 export default {
   extends: DefaultTheme,

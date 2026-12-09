@@ -3,6 +3,17 @@
  * 兼顾亮/暗模式对比度、顶栏防溢出、Hero 平衡断行与自研阅读设置兼容
  */
 
+:root,
+:root:where(:lang(zh)) {
+  /* 中文系统字体栈：覆盖 VitePress 默认 Inter / Punctuation SC，实现零外网字体请求 */
+  --vp-font-family-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    'Source Han Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --vp-font-family-mono: ui-monospace, 'SFMono-Regular', 'Menlo', 'Monaco',
+    'Consolas', 'Liberation Mono', 'Courier New', monospace;
+}
+
 :root {
   /* 品牌主色：安财蓝 */
   --vp-c-brand-1: #0B4F8A;

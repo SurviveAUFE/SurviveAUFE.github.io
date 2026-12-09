@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useData, useRoute, withBase } from 'vitepress'
-import contributeConfig from '../../contribute.config'
+import contributeMeta from '../../contributeMeta'
 
 const { frontmatter, page, site } = useData()
 const route = useRoute()
@@ -62,7 +62,7 @@ const directMailUrl = computed(() => {
     '我确认以上内容不含他人隐私与未核实谣言，同意按 MIT 协议开源共享。',
   ].join('\n')
 
-  return `mailto:${contributeConfig.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return `mailto:${contributeMeta.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 })
 </script>
 
