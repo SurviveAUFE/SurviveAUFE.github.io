@@ -23,6 +23,7 @@ export const DANGEROUS_HTML_TAGS = new Set([
 
 export const ALLOWED_VUE_COMPONENTS = new Set([
   'ContributeWorkbench',
+  'CampusMap3D',
 ]);
 
 const NAMED_HTML_ENTITIES = {

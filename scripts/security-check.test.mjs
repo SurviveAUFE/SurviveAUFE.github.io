@@ -11,6 +11,15 @@ import {
   getChangedMarkdownFiles,
   scanMarkdownContent,
 } from './security-check.mjs';
+import {
+  CAMPUS_BUILDINGS,
+  NEWCOMER_ROUTES,
+  filterCampusBuildings,
+  findBuildingIdFromObject,
+  normalizeCampusMetadata,
+  projectPointToViewport,
+  resolveLabelCollisions,
+} from '../docs/.vitepress/theme/utils/campusMap3d.ts';
 
 let md;
 
@@ -34,6 +43,8 @@ describe('security-check: legitimate content allowed', () => {
       '---',
       '',
       '<ContributeWorkbench />',
+      '',
+      '<CampusMap3D />',
       '',
       '<details>',
       '<summary>展开查看详情</summary>',
@@ -376,6 +387,8 @@ describe('security-check: Vue SFC template injection', () => {
     '<ContributeWorkbench :[attrName]="label" />',
     '<ContributeWorkbench .title="label" />',
     '<ContributeWorkbench @click="evil" />',
+    '<CampusMap3D @click="evil" />',
+    '<CampusMap3D :evil="1" />',
   ];
 
   for (const payload of payloads) {
@@ -591,5 +604,105 @@ describe('security-check: privacy, formatting, and secret leaks', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('campusMap3d: data contract and pure helpers', () => {
+  test('contains all 46 locked east and west campus building IDs without duplicates', () => {
+    const EXPECTED_EAST_IDS = [
+      'east_library', 'east_mingde', 'east_guangxue', 'east_shensi', 'east_boya',
+      'east_bowen', 'east_art', 'east_lab', 'east_training', 'east_office1',
+      'east_office2', 'east_gym', 'east_north_canteen', 'east_south_canteen',
+      'east_north_dorms', 'east_south_dorms', 'east_track_north', 'east_track_south',
+      'east_minghu', 'east_plaza', 'east_gate_south', 'east_gate_west', 'east_gate_east',
+    ].sort();
+    const EXPECTED_WEST_IDS = [
+      'west_tonghui', 'west_auditorium', 'west_library', 'west_siyuan', 'west_zhiyuan',
+      'west_xingzhi', 'west_office1', 'west_office2', 'west_guard', 'west_canteen1',
+      'west_canteen2', 'west_supermarket', 'west_bath', 'west_meiyuan', 'west_jingyuan',
+      'west_faculty_dorms', 'west_faculty_home', 'west_hospital', 'west_gym',
+      'west_track', 'west_courts', 'west_lotus_pond', 'west_gate_east',
+    ].sort();
+
+    const eastIds = new Set(
+      CAMPUS_BUILDINGS.filter((b) => b.campus === 'east').map((b) => b.id)
+    );
+    const westIds = new Set(
+      CAMPUS_BUILDINGS.filter((b) => b.campus === 'west').map((b) => b.id)
+    );
+    assert.equal(CAMPUS_BUILDINGS.length, 46);
+    assert.deepEqual([...eastIds].sort(), EXPECTED_EAST_IDS);
+    assert.deepEqual([...westIds].sort(), EXPECTED_WEST_IDS);
+    assert.deepEqual(
+      NEWCOMER_ROUTES.map((r) => r.id),
+      ['east_south', 'east_east', 'east_west', 'west_main', 'west_life']
+    );
+  });
+
+  test('filterCampusBuildings filters by campus, category, and keyword', () => {
+    const eastAll = filterCampusBuildings(CAMPUS_BUILDINGS, 'east');
+    assert.equal(eastAll.length, 23);
+
+    const westTeaching = filterCampusBuildings(CAMPUS_BUILDINGS, 'west', '教学科研');
+    assert.ok(westTeaching.length > 0);
+    assert.ok(westTeaching.every((b) => b.campus === 'west' && b.category === '教学科研'));
+
+    const xjth = filterCampusBuildings(CAMPUS_BUILDINGS, 'west', '全部', 'XJTH');
+    assert.deepEqual(xjth.map((b) => b.id), ['west_tonghui']);
+  });
+
+  test('findBuildingIdFromObject walks parent chain safely for BLDG__ prefix', () => {
+    const root = { name: 'Scene', parent: null };
+    const bldg = { name: 'BLDG__east_art', parent: root };
+    const child = { name: 'mesh_0', parent: bldg };
+    assert.equal(findBuildingIdFromObject(child), 'east_art');
+    assert.equal(findBuildingIdFromObject(root), null);
+
+    const cyclicA = { name: 'a', parent: null };
+    const cyclicB = { name: 'b', parent: cyclicA };
+    cyclicA.parent = cyclicB;
+    assert.equal(findBuildingIdFromObject(cyclicA), null);
+  });
+
+  test('projectPointToViewport and resolveLabelCollisions guard depth, bounds, and overlap', () => {
+    assert.equal(projectPointToViewport(0, 0, 0, 1000, 600).visible, true);
+    assert.equal(projectPointToViewport(0, 0, 1.2, 1000, 600).visible, false);
+
+    const kept = resolveLabelCollisions(
+      [
+        { id: 'a', name: '普通楼', x: 200, y: 200, priority: 50 },
+        { id: 'b', name: '高优楼', x: 210, y: 205, priority: 95 },
+        { id: 'c', name: '选中楼', x: 212, y: 208, priority: 10, selected: true },
+        { id: 'd', name: '远端楼', x: 450, y: 320, priority: 60 },
+      ],
+      90,
+      26,
+      10
+    );
+    assert.deepEqual(
+      kept.map((item) => item.id),
+      ['c', 'd']
+    );
+  });
+
+  test('normalizeCampusMetadata parses camera poses, building poses, and routes cleanly', () => {
+    const parsed = normalizeCampusMetadata(
+      {
+        east: {
+          bounds: { min: [-10, 0, -10], max: [10, 5, 10], center: [0, 2.5, 0], size: [20, 5, 20] },
+          cameras: { overview: { position: [20, 15, 20], target: [0, 0, 0] } },
+          buildings: {
+            east_library: { center: [1, 2, 3] },
+          },
+          routes: [
+            { id: 'r1', name: '南门线', points: [[0, 1, 0], [5, 1, 5]] },
+          ],
+        },
+      },
+      'east'
+    );
+    assert.deepEqual(parsed.cameras.overview?.position, [20, 15, 20]);
+    assert.deepEqual(parsed.buildings.east_library.center, [1, 2, 3]);
+    assert.equal(parsed.routes.length, 1);
   });
 });
