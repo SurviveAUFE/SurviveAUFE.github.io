@@ -24,6 +24,7 @@ export default defineConfig({
   appearance: true,
   cleanUrls: true,
   lastUpdated: true,
+  metaChunk: true,
   ignoreDeadLinks: false,
 
   sitemap: {

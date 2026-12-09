@@ -4,7 +4,6 @@ import { useData, useRoute, withBase } from 'vitepress'
 import giscusConfig from '../../giscus.config'
 
 const GISCUS_ORIGIN = 'https://giscus.app'
-const GISCUS_CSS_ID = 'giscus-css'
 const MAX_GISCUS_HEIGHT = 20000
 
 const { frontmatter, isDark } = useData()
@@ -29,16 +28,22 @@ let messageListenerAttached = false
 let currentSession = ''
 let activeIframe: HTMLIFrameElement | null = null
 let activeIframeLoadHandler: (() => void) | null = null
+let mountObserver: IntersectionObserver | null = null
 
-function ensureGiscusCss() {
-  if (typeof document === 'undefined') return
-  if (document.getElementById(GISCUS_CSS_ID)) return
-  const link = document.createElement('link')
-  link.id = GISCUS_CSS_ID
-  link.rel = 'stylesheet'
-  link.referrerPolicy = 'strict-origin-when-cross-origin'
-  link.href = `${GISCUS_ORIGIN}/default.css`
-  document.head.prepend(link)
+function hasGiscusCallbackParam(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return new URLSearchParams(window.location.search).has('giscus')
+  } catch {
+    return false
+  }
+}
+
+function disconnectObserver() {
+  if (mountObserver) {
+    mountObserver.disconnect()
+    mountObserver = null
+  }
 }
 
 function getMetaContent(name: string, includeOg = false): string {
@@ -222,7 +227,6 @@ function mountGiscus() {
     return
   }
 
-  ensureGiscusCss()
   attachMessageListener()
   const { origin, session } = resolveSessionAndOrigin()
   currentSession = session
@@ -254,13 +258,37 @@ function mountGiscus() {
   container.appendChild(wrapper)
 }
 
+function scheduleGiscusMount() {
+  disconnectObserver()
+  if (!isEnabled.value || !containerRef.value || typeof window === 'undefined') return
+
+  if (hasGiscusCallbackParam() || typeof IntersectionObserver === 'undefined') {
+    mountGiscus()
+    return
+  }
+
+  const target = containerRef.value
+  mountObserver = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      disconnectObserver()
+      if (isEnabled.value && containerRef.value === target) {
+        mountGiscus()
+      }
+    },
+    { rootMargin: '360px 0px' }
+  )
+  mountObserver.observe(target)
+}
+
 onMounted(() => {
   if (isEnabled.value) {
-    mountGiscus()
+    scheduleGiscusMount()
   }
 })
 
 onBeforeUnmount(() => {
+  disconnectObserver()
   detachMessageListener()
   clearContainer()
 })
@@ -268,12 +296,12 @@ onBeforeUnmount(() => {
 watch(
   [() => route.path, isEnabled],
   async ([, enabled]) => {
+    disconnectObserver()
+    detachMessageListener()
+    clearContainer()
     await nextTick()
     if (enabled) {
-      mountGiscus()
-    } else {
-      detachMessageListener()
-      clearContainer()
+      scheduleGiscusMount()
     }
   }
 )
@@ -324,7 +352,23 @@ watch(giscusTheme, (theme) => {
 
 .giscus-container {
   width: 100%;
+  min-height: 150px;
   overflow-x: hidden;
+}
+
+.giscus-container :deep(.giscus),
+.giscus-container :deep(.giscus-frame) {
+  width: 100%;
+  min-height: 150px;
+}
+
+.giscus-container :deep(.giscus-frame) {
+  border: none;
+  color-scheme: light dark;
+}
+
+.giscus-container :deep(.giscus-frame--loading) {
+  opacity: 0;
 }
 
 .giscus-comment-hint a {

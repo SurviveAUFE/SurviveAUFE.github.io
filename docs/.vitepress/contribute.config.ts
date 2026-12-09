@@ -1,3 +1,5 @@
+import contributeMeta, { type ContributeMeta } from './contributeMeta'
+
 export interface ContributePageOption {
   title: string
   path: string
@@ -14,14 +16,7 @@ export interface FlattenedContributePage extends ContributePageOption {
   section: string
 }
 
-export interface ContributeConfig {
-  repo: string
-  email: string
-  externalFormUrl: string
-  issueTemplateEdit: string
-  issueTemplateNew: string
-  campuses: readonly string[]
-  submissionTypes: readonly ('纠错勘误' | '补充校内信息' | '新增攻略')[]
+export interface ContributeConfig extends ContributeMeta {
   sections: ContributeSection[]
   pages: FlattenedContributePage[]
 }
@@ -225,13 +220,7 @@ const pages: FlattenedContributePage[] = sections.flatMap((section) =>
 )
 
 export const contributeConfig: ContributeConfig = {
-  repo: 'b1ue13e/SurviveAUFE',
-  email: 'ljylikezmn999@gmail.com',
-  externalFormUrl: '',
-  issueTemplateEdit: 'content-edit.yml',
-  issueTemplateNew: 'new-article.yml',
-  campuses: ['通用', '龙湖东校区', '龙湖西校区', '合肥高等研究院'],
-  submissionTypes: ['纠错勘误', '补充校内信息', '新增攻略'],
+  ...contributeMeta,
   sections,
   pages,
 }
