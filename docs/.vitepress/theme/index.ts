@@ -14,6 +14,12 @@ const ContributeWorkbench = defineAsyncComponent(
 const CampusMap3D = defineAsyncComponent(
   () => import('./components/CampusMap3D.vue')
 )
+const GuideTimeline = defineAsyncComponent(
+  () => import('./components/GuideTimeline.vue')
+)
+const GuideFlow = defineAsyncComponent(
+  () => import('./components/GuideFlow.vue')
+)
 
 export default {
   extends: DefaultTheme,
@@ -31,6 +37,8 @@ export default {
   enhanceApp({ app, siteData }) {
     app.component('ContributeWorkbench', ContributeWorkbench)
     app.component('CampusMap3D', CampusMap3D)
+    app.component('GuideTimeline', GuideTimeline)
+    app.component('GuideFlow', GuideFlow)
     const search = siteData?.value?.themeConfig?.search
     if (search && search.provider === 'local') {
       search.options = {

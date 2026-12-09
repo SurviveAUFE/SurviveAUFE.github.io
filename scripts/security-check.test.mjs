@@ -20,6 +20,10 @@ import {
   projectPointToViewport,
   resolveLabelCollisions,
 } from '../docs/.vitepress/theme/utils/campusMap3d.ts';
+import {
+  GUIDE_FLOWS,
+  GUIDE_TIMELINES,
+} from '../docs/.vitepress/theme/utils/guideDiagrams.ts';
 
 let md;
 
@@ -45,6 +49,10 @@ describe('security-check: legitimate content allowed', () => {
       '<ContributeWorkbench />',
       '',
       '<CampusMap3D />',
+      '',
+      '<GuideTimeline id="undergrad-four-years" />',
+      '',
+      '<GuideFlow id="major-transfer" />',
       '',
       '<details>',
       '<summary>展开查看详情</summary>',
@@ -705,5 +713,51 @@ describe('campusMap3d: data contract and pure helpers', () => {
     assert.deepEqual(parsed.cameras.overview?.position, [20, 15, 20]);
     assert.deepEqual(parsed.buildings.east_library.center, [1, 2, 3]);
     assert.equal(parsed.routes.length, 1);
+  });
+});
+
+describe('guideDiagrams: timelines and flowcharts contract', () => {
+  test('contains all 3 timelines and 10 flows without forbidden dashes or curly quotes', () => {
+    const timelineIds = Object.keys(GUIDE_TIMELINES).sort();
+    assert.deepEqual(timelineIds, [
+      'baoyan-calendar',
+      'kaoyan-calendar',
+      'undergrad-four-years',
+    ]);
+    const flowIds = Object.keys(GUIDE_FLOWS).sort();
+    assert.deepEqual(flowIds, [
+      'baoyan-dual-track',
+      'baoyan-outer-strategy',
+      'career-combo',
+      'cet-plan',
+      'competition-filter',
+      'course-selection',
+      'graduation-clearance',
+      'kaoyan-decision',
+      'major-transfer',
+      'research-roadmap',
+    ]);
+
+    const serialized = JSON.stringify({ GUIDE_TIMELINES, GUIDE_FLOWS });
+    assert.equal(/[\u2014\u2013\u201c\u201d\u2018\u2019]|——/.test(serialized), false);
+
+    for (const [key, tl] of Object.entries(GUIDE_TIMELINES)) {
+      assert.equal(tl.id, key);
+      assert.ok(tl.items.length >= 4);
+    }
+    for (const [key, fl] of Object.entries(GUIDE_FLOWS)) {
+      assert.equal(fl.id, key);
+      if (fl.mode === 'steps') {
+        assert.ok(Array.isArray(fl.steps) && fl.steps.length >= 3);
+      } else {
+        assert.ok(Array.isArray(fl.branches) && fl.branches.length >= 2);
+      }
+    }
+  });
+
+  test('blocks dynamic directives even on allowlisted GuideFlow/GuideTimeline tags', async () => {
+    const dynamicFlow = '<GuideFlow :id="badId" />\n';
+    const violations = await scan(dynamicFlow);
+    assert.ok(violations.length > 0);
   });
 });
