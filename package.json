@@ -13,7 +13,9 @@
     "check:parity": "node scripts/check-parity.mjs"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "markdown-it-mathjax3": "^4.3.2",
+    "three": "^0.187.0",
     "vitepress": "^1.6.4",
     "vue": "^3.5.29"
   }

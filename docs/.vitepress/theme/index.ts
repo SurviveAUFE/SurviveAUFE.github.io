@@ -6,6 +6,7 @@ import ThemeToggle from './components/ThemeToggle.vue'
 import ReadingSettings from './components/ReadingSettings.vue'
 import DocContributeBar from './components/DocContributeBar.vue'
 import ContributeWorkbench from './components/ContributeWorkbench.vue'
+import CampusMap3D from './components/CampusMap3D.vue'
 import GiscusComment from './components/GiscusComment.vue'
 import './style.css'
 
@@ -24,6 +25,7 @@ export default {
   },
   enhanceApp({ app, siteData }) {
     app.component('ContributeWorkbench', ContributeWorkbench)
+    app.component('CampusMap3D', CampusMap3D)
     const search = siteData?.value?.themeConfig?.search
     if (search && search.provider === 'local') {
       search.options = {
