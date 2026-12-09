@@ -7,6 +7,7 @@ export {
   FogExp2,
   Group,
   HemisphereLight,
+  Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
   Raycaster,
@@ -21,7 +22,6 @@ export {
 
 export type {
   Material,
-  Mesh,
   Object3D,
 } from 'three'
 
