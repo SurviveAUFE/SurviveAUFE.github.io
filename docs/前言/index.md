@@ -30,6 +30,6 @@
 
 ## 致谢
 
-本项目在站点骨架与开源共建理念上参考了国内高校开源生存指南社区的优秀实践（基于 MIT 协议），并结合安徽财经大学的校情、校区布局与学科体系重新撰写。
+本项目在站点骨架与开源共建理念上参考了 [SurviveXJTU（西安交通大学生存指南）](https://github.com/SurviveXJTU/SurviveXJTU.github.io)（基于 MIT 协议）与 [SurviveSJTU（上海交通大学生存手册）](https://survivesjtu.gitbook.io/) 等国内高校开源生存指南社区的优秀实践，并结合安徽财经大学的校情、校区布局与学科体系重新撰写。
 
 同时感谢 [VitePress](https://vitepress.dev/zh/) 提供的开源静态站点支持，让这份纯由学生维护的手册能够以免费、轻量且便于检索的方式留在线上。

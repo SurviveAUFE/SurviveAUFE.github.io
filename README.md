@@ -72,7 +72,7 @@ pnpm preview
 
 ## 致敬与版权说明
 
-本项目部分通用篇章适配自 MIT 协议开源项目 [SurviveXJTU](https://github.com/SurviveXJTU/SurviveXJTU.github.io)（AXi），同时向国内高校开源生存指南社区（如 SurviveSJTU、USTC-CS-Guide 等）致敬。
+本项目部分通用篇章适配自 MIT 协议开源项目 [SurviveXJTU](https://github.com/SurviveXJTU/SurviveXJTU.github.io)（AXi），同时向国内高校开源生存指南社区（如 [SurviveSJTU](https://survivesjtu.gitbook.io/)、USTC-CS-Guide 等）致敬。
 
 - 原底本版权归属：`Copyright (c) 2023-present AXi / SurviveXJTU Contributors`
 - 改编及新增内容版权归属：`Copyright (c) 2026 SurviveAUFE Contributors`
