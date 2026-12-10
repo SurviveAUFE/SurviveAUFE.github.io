@@ -55,8 +55,3 @@ features:
     linkText: 查看备考篇
 ---
 
-::: tip 姊妹开源项目 · 彩带小工具（LoveACE）
-除这份文档手册外，由安财同学 **Sibuxiangx** 发起开发、SurviveAUFE 团队共同参与维护的安财多端开源校园工具箱 [彩带小工具（LoveACE）](https://loveace.top)（Apache-2.0 开源协议）已支持 **Android**、**iOS（TestFlight）** 与 **Windows / macOS / Linux 桌面端**，聚合课表与小组件、成绩与培养方案、智能排课、一卡通电费、门禁报修、劳动俱乐部与评教辅助。
-
-- 官网与客户端下载：[loveace.top](https://loveace.top) ｜ GitHub 开源仓库：[Sibuxiangx/LoveACE](https://github.com/Sibuxiangx/LoveACE)（欢迎反馈 Issue 或参与共建）
-:::

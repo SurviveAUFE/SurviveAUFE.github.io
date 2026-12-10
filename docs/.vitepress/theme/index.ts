@@ -6,6 +6,7 @@ import ThemeToggle from './components/ThemeToggle.vue'
 import ReadingSettings from './components/ReadingSettings.vue'
 import DocContributeBar from './components/DocContributeBar.vue'
 import GiscusComment from './components/GiscusComment.vue'
+import HomeSisterProject from './components/HomeSisterProject.vue'
 import './style.css'
 
 const ContributeWorkbench = defineAsyncComponent(
@@ -33,6 +34,7 @@ export default {
         h(ReadingSettings),
       ],
       'nav-screen-content-after': () => h(ReadingSettings, { inline: true }),
+      'home-features-after': () => h(HomeSisterProject),
       'doc-footer-before': () => h(DocContributeBar),
       'doc-after': () => h(GiscusComment),
     })
