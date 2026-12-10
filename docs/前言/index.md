@@ -36,7 +36,7 @@
 
 ## 姊妹开源项目：彩带小工具（LoveACE）
 
-除了这份以文字经验为主的生存指南，由 **24级网络与新媒体杨昌念** 发起开发、SurviveAUFE 团队共同参与维护的安财开源校园工具箱 [彩带小工具（LoveACE）](https://loveace.top)（[Sibuxiangx/LoveACE](https://github.com/Sibuxiangx/LoveACE)，Apache-2.0 协议）也在同步迭代。
+除了这份以文字经验为主的生存指南，由安财同学 **Sibuxiangx** 发起开发、SurviveAUFE 团队共同参与维护的安财开源校园工具箱 [彩带小工具（LoveACE）](https://loveace.top)（[Sibuxiangx/LoveACE](https://github.com/Sibuxiangx/LoveACE)，Apache-2.0 协议）也在同步迭代。
 
 该项目覆盖 Android、iOS（TestFlight）与 Windows / macOS / Linux 桌面端，提供课表周视图与桌面小组件、成绩与培养方案查询、智能排课、一卡通电费、门禁报修、学科竞赛与劳动俱乐部状态查询、评教辅助等聚合能力，适合作为日常高频查信息的移动端与桌面端入口（正式学籍、选课结果与财务口径仍以学校官网为准）。
 
