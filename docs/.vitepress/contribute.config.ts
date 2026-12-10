@@ -169,6 +169,7 @@ const sections: ContributeSection[] = [
       { title: '考研篇概览', path: '/考研篇/' },
       { title: '择校与专业选择', path: '/考研篇/择校与专业选择' },
       { title: '经管专硕与学硕备考节奏', path: '/考研篇/经管专硕与学硕备考节奏' },
+      { title: '复试与调剂实操', path: '/考研篇/复试与调剂实操' },
     ],
   },
   {

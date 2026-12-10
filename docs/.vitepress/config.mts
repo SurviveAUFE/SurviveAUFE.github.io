@@ -298,6 +298,7 @@ export default defineConfig({
         items: [
           { text: '择校与专业选择', link: '/考研篇/择校与专业选择' },
           { text: '经管专硕与学硕备考节奏', link: '/考研篇/经管专硕与学硕备考节奏' },
+          { text: '复试与调剂实操', link: '/考研篇/复试与调剂实操' },
         ],
       },
       {
