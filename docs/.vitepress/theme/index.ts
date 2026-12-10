@@ -14,6 +14,9 @@ const ContributeWorkbench = defineAsyncComponent(
 const CampusMap3D = defineAsyncComponent(
   () => import('./components/CampusMap3D.vue')
 )
+const CampusPano360 = defineAsyncComponent(
+  () => import('./components/CampusPano360.vue')
+)
 const GuideTimeline = defineAsyncComponent(
   () => import('./components/GuideTimeline.vue')
 )
@@ -37,6 +40,7 @@ export default {
   enhanceApp({ app, siteData }) {
     app.component('ContributeWorkbench', ContributeWorkbench)
     app.component('CampusMap3D', CampusMap3D)
+    app.component('CampusPano360', CampusPano360)
     app.component('GuideTimeline', GuideTimeline)
     app.component('GuideFlow', GuideFlow)
     const search = siteData?.value?.themeConfig?.search

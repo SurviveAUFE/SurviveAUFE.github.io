@@ -24,6 +24,13 @@ import {
   GUIDE_FLOWS,
   GUIDE_TIMELINES,
 } from '../docs/.vitepress/theme/utils/guideDiagrams.ts';
+import {
+  LIGHTING_PRESETS,
+  PANO_SCENES,
+  computeLightingState,
+  projectHotspotToScreen,
+  sphericalToCartesian,
+} from '../docs/.vitepress/theme/utils/campusPano360.ts';
 
 let md;
 
@@ -759,5 +766,49 @@ describe('guideDiagrams: timelines and flowcharts contract', () => {
     const dynamicFlow = '<GuideFlow :id="badId" />\n';
     const violations = await scan(dynamicFlow);
     assert.ok(violations.length > 0);
+  });
+});
+
+describe('campusPano360: panorama scenes and spherical math contract', () => {
+  test('allows explicit allowlisted CampusPano360 tag and ships all scene assets', async () => {
+    const violations = await scan('<CampusPano360 />\n');
+    assert.deepEqual(violations, []);
+
+    assert.equal(PANO_SCENES.length, 2);
+    for (const sc of PANO_SCENES) {
+      assert.ok(sc.hotspots.length >= 4);
+      for (const rel of [
+        sc.posterPath,
+        sc.albedo2kPath,
+        sc.albedo4kPath,
+        sc.normalPath,
+        sc.depthPath,
+        sc.semanticPath,
+      ]) {
+        const diskPath = path.join(process.cwd(), 'docs', 'public', rel.replace(/^\/+/, ''));
+        assert.equal(fs.existsSync(diskPath), true, `Missing pano asset: ${diskPath}`);
+      }
+    }
+  });
+
+  test('computes spherical vectors, lighting states, and hotspot projections accurately', () => {
+    const [x, y, z] = sphericalToCartesian(0, 0);
+    assert.ok(Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6 && Math.abs(z - 1) < 1e-6);
+
+    const center = projectHotspotToScreen(0, 0, 0, 0, 74, 1000, 500, 0);
+    assert.equal(center.visible, true);
+    assert.ok(Math.abs(center.x - 500) < 1e-3 && Math.abs(center.y - 250) < 1e-3);
+
+    const behind = projectHotspotToScreen(180, 0, 0, 0, 74, 1000, 500, 0);
+    assert.equal(behind.visible, false);
+
+    const planetMode = projectHotspotToScreen(0, 0, 0, 0, 74, 1000, 500, 1);
+    assert.equal(planetMode.visible, false);
+
+    assert.equal(LIGHTING_PRESETS.length, 4);
+    const noon = computeLightingState(0.5);
+    const night = computeLightingState(0.96);
+    assert.ok(night.nightGlow > noon.nightGlow);
+    assert.ok(noon.skyBlend < night.skyBlend);
   });
 });

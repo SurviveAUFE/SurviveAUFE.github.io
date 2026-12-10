@@ -24,6 +24,7 @@ export const DANGEROUS_HTML_TAGS = new Set([
 export const ALLOWED_VUE_COMPONENTS = new Set([
   'ContributeWorkbench',
   'CampusMap3D',
+  'CampusPano360',
   'GuideTimeline',
   'GuideFlow',
 ]);
