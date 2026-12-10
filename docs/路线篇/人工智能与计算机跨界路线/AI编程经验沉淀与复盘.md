@@ -47,4 +47,4 @@
 - [grok-pstack（Grok Build 移植仓库）](https://github.com/pstack-ports/grok-pstack)
 - [grok-pstack /reflect（SKILL.md）](https://github.com/pstack-ports/grok-pstack/blob/main/skills/reflect/SKILL.md)
 
-关于 Coding Agent 上手操作与工作流搭建，可先读[OpenAI Codex 实战入门](/路线篇/人工智能与计算机跨界路线/Codex实战入门指南)，并衔接阅读[当 AI 成为我的第二套认知系统](/研学篇/当AI成为我的第二套认知系统)与[软件工程、信息安全与新设专业实战](/路线篇/人工智能与计算机跨界路线/软件工程、信息安全与新设专业实战)。
+关于 Coding Agent 上手操作与工作流搭建，可先读[OpenAI Codex 实战入门](/路线篇/人工智能与计算机跨界路线/Codex实战入门指南)与[Google Antigravity 实战入门](/路线篇/人工智能与计算机跨界路线/Antigravity实战入门指南)，并衔接阅读[当 AI 成为我的第二套认知系统](/研学篇/当AI成为我的第二套认知系统)与[软件工程、信息安全与新设专业实战](/路线篇/人工智能与计算机跨界路线/软件工程、信息安全与新设专业实战)。

@@ -234,6 +234,7 @@ export default defineConfig({
               { text: '计算机与数理专业自救指南', link: '/路线篇/人工智能与计算机跨界路线/计算机与数理专业自救指南' },
               { text: '软件工程、信息安全与新设工科', link: '/路线篇/人工智能与计算机跨界路线/软件工程、信息安全与新设专业实战' },
               { text: 'OpenAI Codex 实战入门', link: '/路线篇/人工智能与计算机跨界路线/Codex实战入门指南' },
+              { text: 'Google Antigravity 实战入门', link: '/路线篇/人工智能与计算机跨界路线/Antigravity实战入门指南' },
               { text: 'AI Coding 经验沉淀与复盘', link: '/路线篇/人工智能与计算机跨界路线/AI编程经验沉淀与复盘' },
             ],
           },

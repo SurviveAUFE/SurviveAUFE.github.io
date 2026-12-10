@@ -342,4 +342,4 @@ codex -p strict review --base main
 进一步查阅官方文档与团队长期使用经验，可对照以下入口：
 
 - 官方文档与参考：[OpenAI Codex 文档](https://developers.openai.com/codex) ｜ [Codex Cloud 文档](https://developers.openai.com/codex/cloud) ｜ [OpenAI 定价说明](https://developers.openai.com/pricing)
-- 站内延伸阅读：[AI Coding 经验沉淀与复盘](/路线篇/人工智能与计算机跨界路线/AI编程经验沉淀与复盘) ｜ [当 AI 成为我的第二套认知系统](/研学篇/当AI成为我的第二套认知系统) ｜ [新生数码装备与工具箱](/入学篇/新生数码装备与工具箱)
+- 站内延伸阅读：[Google Antigravity 实战入门](/路线篇/人工智能与计算机跨界路线/Antigravity实战入门指南) ｜ [AI Coding 经验沉淀与复盘](/路线篇/人工智能与计算机跨界路线/AI编程经验沉淀与复盘) ｜ [当 AI 成为我的第二套认知系统](/研学篇/当AI成为我的第二套认知系统) ｜ [新生数码装备与工具箱](/入学篇/新生数码装备与工具箱)
