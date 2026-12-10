@@ -123,4 +123,4 @@ Antigravity 提供两种容易混淆但适用前提完全不同的远程方式�
 
 - 官方文档入口：[快速上手（Getting Started）](https://antigravity.google/docs/getting-started) ｜ [更新日志（Changelog）](https://antigravity.google/docs/changelog) ｜ [权限与安全（Permissions）](https://antigravity.google/docs/permissions)
 - 专项机制说明：[Boost 深推理（/boost）](https://antigravity.google/docs/boost) ｜ [远程控制（Remote Control）](https://antigravity.google/docs/remote-control) ｜ [云端远程代理（Remote Agents）](https://antigravity.google/docs/remote-agents)
-- 站内配套阅读：[OpenAI Codex 实战入门](/路线篇/人工智能与计算机跨界路线/Codex实战入门指南) ｜ [AI Coding 经验沉淀与复盘](/路线篇/人工智能与计算机跨界路线/AI编程经验沉淀与复盘) ｜ [当 AI 成为我的第二套认知系统](/研学篇/当AI成为我的第二套认知系统)
+- 站内配套阅读：[AI 应用开发与 Agent 工程入门](/路线篇/人工智能与计算机跨界路线/Agent工程师入门指南) ｜ [OpenAI Codex 实战入门](/路线篇/人工智能与计算机跨界路线/Codex实战入门指南) ｜ [AI Coding 经验沉淀与复盘](/路线篇/人工智能与计算机跨界路线/AI编程经验沉淀与复盘) ｜ [当 AI 成为我的第二套认知系统](/研学篇/当AI成为我的第二套认知系统)
