@@ -34,6 +34,12 @@
 
 把仓库从个人名下迁到公共组织，同样是为了方便交接。这份指南不绑在某一位发起人的账号上，往后哪一届有愿意接手的安财同学，加入组织就能沿用同一个仓库和网址继续写下去。只要还有人愿意替后面的学弟学妹留点路标，它就不会因为一届人毕业而断掉。
 
+## 姊妹开源项目：彩带小工具（LoveACE）
+
+除了这份以文字经验为主的生存指南，由 **24级网络与新媒体杨昌念** 发起开发、SurviveAUFE 团队共同参与维护的安财开源校园工具箱 [彩带小工具（LoveACE）](https://loveace.top)（[Sibuxiangx/LoveACE](https://github.com/Sibuxiangx/LoveACE)，Apache-2.0 协议）也在同步迭代。
+
+该项目覆盖 Android、iOS（TestFlight）与 Windows / macOS / Linux 桌面端，提供课表周视图与桌面小组件、成绩与培养方案查询、智能排课、一卡通电费、门禁报修、学科竞赛与劳动俱乐部状态查询、评教辅助等聚合能力，适合作为日常高频查信息的移动端与桌面端入口（正式学籍、选课结果与财务口径仍以学校官网为准）。
+
 ## 致谢
 
 本项目在站点骨架与开源共建理念上参考了 [SurviveXJTU（西安交通大学生存指南）](https://github.com/SurviveXJTU/SurviveXJTU.github.io)（基于 MIT 协议）与 [SurviveSJTU（上海交通大学生存手册）](https://survivesjtu.gitbook.io/) 等国内高校开源生存指南社区的优秀实践，并结合安徽财经大学的校情、校区布局与学科体系重新撰写。
